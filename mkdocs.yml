@@ -81,3 +81,5 @@ nav:
     - HTTP Client: api/api-client.md
     - Auth: api/auth.md
   - Testing: testing.md
+  - Compliance:
+    - DPG Self-Assessment: compliance/dpg-checklist.md
