@@ -115,6 +115,15 @@ class PatientRepository {
     return PatientFullRecord.fromJson(data);
   }
 
+  static const int maxEmergencyReasonLength = 64;
+
+  static String _sanitizeEmergencyReason(Object? value) {
+    final String raw = (value?.toString() ?? '').trim();
+    if (raw.isEmpty) return 'unknown';
+    if (raw.runes.length <= maxEmergencyReasonLength) return raw;
+    return String.fromCharCodes(raw.runes.take(maxEmergencyReasonLength));
+  }
+
   // ── POST /api/v1/patients/emergency-access ──────────────────────────────
   /// Envía la bitácora de accesos break-glass registrados offline.
   Future<void> reportEmergencyAccess(List<Map<String, Object?>> entries) async {
@@ -126,7 +135,7 @@ class PatientRepository {
             'client_event_id': e['client_event_id'],
             'patient_uid': e['patient_uid'],
             'user_id': e['user_id'],
-            'reason': e['reason'],
+            'reason': _sanitizeEmergencyReason(e['reason']),
             'occurred_at': e['occurred_at'],
           },
         )

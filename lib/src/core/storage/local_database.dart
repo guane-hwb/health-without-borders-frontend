@@ -1671,6 +1671,29 @@ class LocalDatabase {
     );
   }
 
+  Future<void> markEmergencyLogsInvalid(List<int> ids) async {
+    if (ids.isEmpty) return;
+    if (_isWeb) {
+      await _withWebLock(() async {
+        for (final id in ids) {
+          final row = await _webGetLogRow(id);
+          if (row == null) continue;
+          row['is_synced'] = -1;
+          await _webPutLogRow(id, row);
+        }
+      });
+      return;
+    }
+    final db = await _database;
+    final placeholders = List<String>.filled(ids.length, '?').join(',');
+    await db!.update(
+      _emergencyLogTable,
+      <String, Object?>{'is_synced': -1},
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
+  }
+
   // ── Save ──────────────────────────────────────────────────────────────────
   final Map<String, Future<void>> _patientSaveQueues = <String, Future<void>>{};
 

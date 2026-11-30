@@ -1,6 +1,7 @@
 // lib/src/features/sync/presentation/sync_queue_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -911,6 +912,8 @@ class _DeleteRecordDialog extends StatefulWidget {
 }
 
 class _DeleteRecordDialogState extends State<_DeleteRecordDialog> {
+  static const int _maxDiscardReasonLength = 40;
+
   final _reasonCtrl = TextEditingController();
   String? _validationError;
 
@@ -955,6 +958,10 @@ class _DeleteRecordDialogState extends State<_DeleteRecordDialog> {
               TextField(
                 controller: _reasonCtrl,
                 maxLines: 2,
+                maxLength: _maxDiscardReasonLength,
+                inputFormatters: <TextInputFormatter>[
+                  LengthLimitingTextInputFormatter(_maxDiscardReasonLength),
+                ],
                 decoration: InputDecoration(
                   labelText: s.deleteRecordReasonLabel,
                   hintText: s.deleteRecordReasonHint,

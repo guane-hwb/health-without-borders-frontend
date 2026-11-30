@@ -206,6 +206,10 @@ void main() {
       ),
     ).thenAnswer((_) async {});
 
+    when(
+      () => localDb.markEmergencyLogsInvalid(any()),
+    ).thenAnswer((_) async {});
+
     engine = SyncEngine(
       patientRepository: patientRepo,
       authRepository: authRepo,
@@ -1992,6 +1996,48 @@ void main() {
 
         verify(() => patientRepo.reportEmergencyAccess(validLogs)).called(1);
         verify(() => localDb.markEmergencyLogsSynced([301, 302])).called(1);
+      },
+    );
+
+    test(
+      'una entrada con reason demasiado largo (422) no impide enviar las demás y se aísla',
+      () async {
+        final validLog = <String, Object?>{
+          'id': 401,
+          'patient_uid': '04:V1',
+          'reason': 'guardian_absent_offline',
+        };
+        final invalidLog = <String, Object?>{
+          'id': 402,
+          'patient_uid': '04:INV',
+          'reason': 'discard_clinical_data: ${'x' * 60}',
+        };
+
+        when(
+          () => localDb.pendingEmergencyAccessLogs(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => [validLog, invalidLog]);
+        when(
+          () => localDb.markEmergencyLogsSynced(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => patientRepo.reportEmergencyAccess(any()),
+        ).thenAnswer((invocation) async {
+            final entries = invocation.positionalArguments.first
+              as List<Map<String, Object?>>;
+          final hasTooLong = entries.any(
+            (e) => ((e['reason'] as String?) ?? '').length > 64,
+          );
+          if (hasTooLong) {
+            throw buildApiException(422, 'string_too_long');
+          }
+        });
+
+        await engine.syncAll();
+
+        verify(() => localDb.markEmergencyLogsSynced([401])).called(1);
+        verify(() => localDb.markEmergencyLogsInvalid([402])).called(1);
       },
     );
   });

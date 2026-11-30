@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:flutter/services.dart';
 
 import '../../../../../core/di/app_scope.dart';
 import '../../../../../core/i18n/app_strings.dart';
@@ -18,7 +19,12 @@ class VoiceTextArea extends StatefulWidget {
     this.maxLines = 3,
     required this.onChanged,
     this.speech,
+    @visibleForTesting this.isWebOverride,
   });
+
+  static const MethodChannel speechCapabilityChannel = MethodChannel(
+    'hwb/speech_capability',
+  );
 
   final String label;
   final TextEditingController controller;
@@ -26,6 +32,7 @@ class VoiceTextArea extends StatefulWidget {
   final int maxLines;
   final ValueChanged<String> onChanged;
   final stt.SpeechToText? speech;
+  final bool? isWebOverride;
 
   @override
   State<VoiceTextArea> createState() => _VoiceTextAreaState();
@@ -36,10 +43,14 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
   late final stt.SpeechToText _speech;
   bool _isListening = false;
   bool _speechAvailable = false;
+  bool _usesNetworkRecognition = false;
+  bool _networkConsentAccepted = false;
   String _baseText = '';
 
   late final AnimationController _pulseCtrl;
   late final Animation<double> _pulseAnim;
+
+  bool get _isWeb => widget.isWebOverride ?? kIsWeb;
 
   @override
   void initState() {
@@ -55,9 +66,21 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
   }
 
   Future<void> _initSpeech() async {
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (defaultTargetPlatform == TargetPlatform.macOS && !_isWeb) {
       if (mounted) setState(() => _speechAvailable = false);
       return;
+    }
+
+    bool usesNetwork = _isWeb;
+    if (!_isWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final bool? onDeviceAvailable = await VoiceTextArea
+            .speechCapabilityChannel
+            .invokeMethod<bool>('isOnDeviceRecognitionAvailable');
+        usesNetwork = onDeviceAvailable != true;
+      } catch (_) {
+        usesNetwork = true;
+      }
     }
 
     try {
@@ -79,13 +102,43 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
         },
       );
       if (mounted) {
-        setState(() => _speechAvailable = available);
+        setState(() {
+          _usesNetworkRecognition = usesNetwork;
+          _speechAvailable = available;
+        });
       }
     } catch (_) {
       if (mounted) {
         setState(() => _speechAvailable = false);
       }
     }
+  }
+
+  Future<bool> _confirmNetworkRecognition(bool isEs) async {
+    final bool? accepted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          isEs ? 'Aviso sobre dictado por voz' : 'Voice dictation notice',
+        ),
+        content: Text(
+          isEs
+              ? 'Este equipo no garantiza reconocimiento de voz local. El audio dictado puede ser procesado por el servicio en red del sistema o del navegador. Evite dictar datos que identifiquen al paciente.'
+              : 'This device does not guarantee on-device speech recognition. Dictated audio may be processed by the system or browser network service. Avoid dictating patient-identifying information.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(isEs ? 'Cancelar' : 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(isEs ? 'Continuar' : 'Continue'),
+          ),
+        ],
+      ),
+    );
+    return accepted == true;
   }
 
   Future<void> _toggleListening() async {
@@ -113,6 +166,12 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
       return;
     }
 
+    if (_usesNetworkRecognition && !_networkConsentAccepted) {
+      final confirmed = await _confirmNetworkRecognition(isEs);
+      if (!confirmed || !mounted) return;
+      _networkConsentAccepted = true;
+    }
+
     _baseText = widget.controller.text;
     if (_baseText.isNotEmpty && !_baseText.endsWith(' ')) {
       _baseText += ' ';
@@ -126,7 +185,7 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
       listenOptions: stt.SpeechListenOptions(
         cancelOnError: true,
         partialResults: true,
-        onDevice: true,
+        onDevice: !_usesNetworkRecognition,
       ),
       onResult: (result) {
         if (!mounted) return;

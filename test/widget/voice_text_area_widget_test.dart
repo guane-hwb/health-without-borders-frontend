@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -191,15 +192,30 @@ Widget _wrapWithApp(Widget child, {String locale = 'es'}) {
   );
 }
 
+void mockOnDeviceSpeech(bool available) {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(VoiceTextArea.speechCapabilityChannel, (
+        MethodCall call,
+      ) async {
+        if (call.method == 'isOnDeviceRecognitionAvailable') {
+          return available;
+        }
+        return null;
+      });
+}
+
 void main() {
   late TextEditingController controller;
 
   setUp(() {
     controller = TextEditingController();
+    mockOnDeviceSpeech(true);
   });
 
   tearDown(() {
     controller.dispose();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(VoiceTextArea.speechCapabilityChannel, null);
   });
 
   group(
@@ -527,6 +543,76 @@ void main() {
           } finally {
             debugDefaultTargetPlatformOverride = null;
           }
+        },
+      );
+
+      testWidgets(
+        '11. Sin reconocimiento local en Android, pide confirmación antes de iniciar la escucha',
+        (tester) async {
+          mockOnDeviceSpeech(false);
+          final fakeSpeech = FakeSpeechToText(initAvailable: true);
+
+          await tester.pumpWidget(
+            _wrapWithApp(
+              VoiceTextArea(
+                label: 'Notas',
+                controller: controller,
+                hint: 'Hint',
+                onChanged: (_) {},
+                speech: fakeSpeech,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byIcon(Icons.mic_none_rounded));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AlertDialog), findsOneWidget);
+          expect(fakeSpeech.listenCalled, isFalse);
+
+          await tester.tap(find.text('Cancelar'));
+          await tester.pumpAndSettle();
+          expect(fakeSpeech.listenCalled, isFalse);
+
+          await tester.tap(find.byIcon(Icons.mic_none_rounded));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Continuar'));
+          await tester.pump();
+
+          expect(fakeSpeech.listenCalled, isTrue);
+        },
+      );
+
+      testWidgets(
+        '12. En web, el micrófono funciona tras aceptar el aviso de reconocimiento en red',
+        (tester) async {
+          final fakeSpeech = FakeSpeechToText(initAvailable: true);
+
+          await tester.pumpWidget(
+            _wrapWithApp(
+              VoiceTextArea(
+                label: 'Notas',
+                controller: controller,
+                hint: 'Hint',
+                onChanged: (_) {},
+                speech: fakeSpeech,
+                isWebOverride: true,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+
+          await tester.tap(find.byIcon(Icons.mic_none_rounded));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AlertDialog), findsOneWidget);
+          await tester.tap(find.text('Continuar'));
+          await tester.pump();
+
+          expect(fakeSpeech.listenCalled, isTrue);
         },
       );
     },
