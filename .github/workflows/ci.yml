@@ -42,6 +42,11 @@ jobs:
             exit 1
           fi
 
+      # Falla si una dependencia nueva no tiene una licencia reconocible: hay que
+      # revisarla a mano (docs/compliance/sbom.md). El release adjunta este SBOM.
+      - name: SBOM de las dependencias
+        run: python3 scripts/generate_sbom.py --strict --output "$RUNNER_TEMP/sbom.cdx.json"
+
       - name: Create env files for CI
         run: |
           echo "API_BASE_URL=http://localhost:8000" > .env

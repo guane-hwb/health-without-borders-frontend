@@ -83,3 +83,4 @@ nav:
   - Testing: testing.md
   - Compliance:
     - DPG Self-Assessment: compliance/dpg-checklist.md
+    - Software Bill of Materials: compliance/sbom.md
