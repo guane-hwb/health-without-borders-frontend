@@ -21,10 +21,17 @@ OSI-approved licenses:
 
 | License | Packages |
 |---|---|
-| BSD (mostly BSD-3-Clause) | 69, including the Flutter SDK packages (`flutter`, `flutter_localizations`, `flutter_test`, `flutter_web_plugins`, `sky_engine`) |
+| BSD | 73: 65 BSD-3-Clause, including the Flutter SDK packages (`flutter`, `flutter_localizations`, `flutter_test`, `flutter_web_plugins`); 7 BSD-2-Clause (`idb_shim` and the `sqflite` packages); and `vector_math` (BSD-3-Clause and Zlib) |
 | MIT | 13: `cbor`, `cupertino_icons`, `flutter_dotenv`, `hex`, `mocktail`, `ndef_record`, `nfc_manager`, `petitparser`, `sqlite3`, `synchronized`, `uuid`, `xml`, `yaml` |
 | Apache-2.0 | 4: `clock`, `cryptography`, `fake_async`, `material_color_utilities` |
 | MPL-2.0 | 2: `dbus`, `nm` (transitive, Linux only) |
+| Several | 1: `sky_engine`, the Flutter engine's Dart libraries, whose license file bundles Apache-2.0, BSD-3-Clause, ISC, MIT, MPL-2.0, Unlicense and Zlib |
+
+79 of them ship in the app; the rest are development tools (`flutter_test`,
+`mocktail`, `fake_async`, `flutter_lints` and what they pull in). The SBOM
+attached to each release lists the 79 with their versions, hashes and licenses
+(see [docs/compliance/sbom.md](docs/compliance/sbom.md)).
 
 The counts were taken from the license file of each package in the pub cache
-on 2026-11-30. `pubspec.lock` is the authoritative list of versions.
+on 2026-12-01, with `scripts/generate_sbom.py`. `pubspec.lock` is the
+authoritative list of versions.
