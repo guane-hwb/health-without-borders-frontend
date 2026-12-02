@@ -510,6 +510,68 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     await _openProfile(record, readOnly: true, offline: true, emergency: true);
   }
 
+  Future<String?> _askManualGuardianReason() async {
+    final bool isEs = AppStrings.of(context).isEs;
+    String selected = 'nfc_unavailable';
+    final options = <(String, String)>[
+      (
+        'nfc_unavailable',
+        isEs ? 'Equipo sin NFC o web' : 'Device without NFC or web',
+      ),
+      (
+        'card_unreadable',
+        isEs ? 'Tarjeta del cuidador ilegible' : 'Guardian card unreadable',
+      ),
+      ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
+    ];
+
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            isEs ? 'Ingreso manual de cuidador' : 'Manual guardian entry',
+          ),
+          content: RadioGroup<String>(
+            groupValue: selected,
+            onChanged: (v) {
+              if (v != null) setDialogState(() => selected = v);
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isEs
+                      ? 'Ingresar el UID del cuidador sin escanear su tarjeta queda registrado como acceso excepcional. Seleccione el motivo:'
+                      : 'Entering the guardian UID without scanning the card is logged as exceptional access. Select a reason:',
+                ),
+                const SizedBox(height: 12),
+                for (final (code, label) in options)
+                  RadioListTile<String>(
+                    value: code,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(label, style: const TextStyle(fontSize: 13)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: Text(isEs ? 'Cancelar' : 'Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(selected),
+              child: Text(isEs ? 'Continuar' : 'Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _scanGuardian() async {
     setState(() {
       _scanning = true;
@@ -541,8 +603,24 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   Future<void> _submitGuardianFromForm() async {
     final raw = _guardianUidCtrl.text.trim();
     if (raw.isEmpty) return;
+
+    final String? reason = await _askManualGuardianReason();
+    if (reason == null || !mounted) return;
+
     final normalized = normalizeTypedNfcUid(raw);
     _guardianUidCtrl.text = normalized;
+
+    final scope = AppScope.of(context);
+    final user = scope.authRepository.currentUser;
+    await scope.localDatabase.logEmergencyAccess(
+      patientUid: _patientDeviceUid ?? '',
+      userId: user?.id,
+      ownerUserId: user?.id,
+      organizationId: user?.organizationId,
+      reason: 'manual_guardian_uid: $reason',
+    );
+    if (!mounted) return;
+
     await _submitGuardian(normalized);
   }
 

@@ -96,6 +96,8 @@ class SyncEngine {
     Duration(minutes: 5),
     Duration(minutes: 15),
     Duration(minutes: 30),
+    Duration(hours: 1),
+    Duration(hours: 6),
   ];
 
   /// Attempts after which a record that keeps failing for a reason of its own
@@ -443,15 +445,23 @@ class SyncEngine {
         await _announceSaved(entry, record, response, stillPending: false);
         onRecordSynced?.call(entry.patientId, true, null);
         return _SyncOutcome.success;
+      } else if (saved && !fhirOk) {
+        // El servidor ya guardó el registro; solo falta entregar el RDA al
+        // FHIR Store. Nunca se bloquea como 422.
+        await _announceSaved(entry, record, response, stillPending: true);
+        AppLogger.d(
+          'Registro ${entry.patientId} guardado en el servidor; envío FHIR pendiente (${response.fhirStatus}).',
+        );
+        await _localDb.markSyncError(
+          entry.patientId,
+          'fhir_pending',
+          statusCode: 202,
+          revision: entry.revision,
+        );
+        onRecordSynced?.call(entry.patientId, false, response.message);
+        return _SyncOutcome.failure;
       } else {
-        // Only the FHIR delivery failed: the server did save the record, and
-        // the row stays pending so the retry re-sends the bundles.
-        if (saved) {
-          await _announceSaved(entry, record, response, stillPending: true);
-        }
-        final String errorMsg = !fhirOk
-            ? 'Envío FHIR fallido: ${response.fhirStatus}'
-            : 'Sync returned status: ${response.status}';
+        final String errorMsg = 'Sync returned status: ${response.status}';
         AppLogger.e(
           'Fallo en sincronización para ${entry.patientId}: $errorMsg',
         );
@@ -752,8 +762,8 @@ class SyncEngine {
 
       for (int i = 0; i < pending.length; i += emergencyLogBatchSize) {
         final int end = (i + emergencyLogBatchSize)
-          .clamp(0, pending.length)
-          .toInt();
+            .clamp(0, pending.length)
+            .toInt();
         final List<Map<String, dynamic>> batch = pending.sublist(i, end);
 
         try {
@@ -797,9 +807,7 @@ class SyncEngine {
     for (final Map<String, Object?> entry in batch) {
       final int? id = (entry['id'] as num?)?.toInt();
       try {
-        await _patientRepo.reportEmergencyAccess(<Map<String, Object?>>[
-          entry,
-        ]);
+        await _patientRepo.reportEmergencyAccess(<Map<String, Object?>>[entry]);
         if (id != null) {
           await _localDb.markEmergencyLogsSynced(<int>[id]);
         }

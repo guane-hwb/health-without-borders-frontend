@@ -32,9 +32,14 @@ abstract final class ApiErrorCode {
   /// Transient: the next attempt merges into the record it created.
   static const String syncInProgress = 'sync_in_progress';
 
+  /// /sync (201): the server saved the record, but FHIR/RDA delivery did not
+  /// complete. The row stays pending for retry and is never blocked as 422.
+  static const String fhirPending = 'fhir_pending';
+
   /// The record stays queued and the engine retries it; the queue shows it
   /// as pending, not as an error to fix.
-  static bool isTransient(String? code) => code == syncInProgress;
+  static bool isTransient(String? code) =>
+      code == syncInProgress || code == fhirPending;
 
   /// /sync: a new patient whose identity document is already registered (409).
   static const String duplicateIdentity = 'duplicate_identity';
@@ -126,6 +131,12 @@ abstract final class ApiErrorCode {
                 'automáticamente en unos instantes.'
           : 'Another request was saving this patient. It will retry '
                 'automatically in a moment.',
+    fhirPending =>
+      isEs
+          ? 'Guardado en el servidor; falta el envío RDA. Se reintentará '
+                'automáticamente.'
+          : 'Saved on the server; RDA delivery is pending. It will retry '
+                'automatically.',
     duplicateIdentity =>
       isEs
           ? 'Ya existe un paciente registrado con este número de '

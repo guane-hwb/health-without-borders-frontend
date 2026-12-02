@@ -62,6 +62,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
   int apiStatusCode = 404;
   String apiMessage = 'Not found';
   String? apiCode;
+  String? lastAccessReason;
 
   @override
   Future<PatientFullRecord> searchPatient({
@@ -72,6 +73,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
     required String lastName,
     String? guardianName,
   }) async {
+    lastAccessReason = accessReason;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     if (shouldThrow) {
       if (throwApiException) {
@@ -162,7 +164,6 @@ Widget _wrap(
         authRepository: authRepo,
       ),
       reachability: Reachability(baseUrl: 'http://localhost'),
-
       child: MaterialApp(
         navigatorObservers: observer != null ? [observer] : [],
         home: child,
@@ -761,6 +762,8 @@ void main() {
 
         await tester.tap(find.byType(ElevatedButton));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
 
         expect(find.byType(PatientProfileScreen), findsOneWidget);
         final pushed = tester.widget<PatientProfileScreen>(
@@ -791,6 +794,44 @@ void main() {
       expect(find.byType(PatientProfileScreen), findsOneWidget);
       _resetScreenSize(tester);
     });
+
+    testWidgets('buscar un menor pide motivo y lo envía como access_reason', (
+      tester,
+    ) async {
+      _setMobileScreenSize(tester);
+      final repo = _FakePatientRepository()..result = _fakePatientRecord();
+
+      await tester.pumpWidget(
+        _wrap(const LossOfWristbandScreen(), patientRepo: repo),
+      );
+      await tester.pump();
+
+      final textFields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      await tester.enterText(find.byWidget(textFields[0]), '123456');
+      await tester.enterText(find.byWidget(textFields[1]), 'Ana María');
+      await tester.enterText(find.byWidget(textFields[2]), 'García Pérez');
+      await tester.pump();
+
+      await tester.tap(find.text('YYYY-MM-DD'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Emergencia clínica'));
+      await tester.pump();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastAccessReason, 'emergency');
+      expect(find.byType(PatientProfileScreen), findsOneWidget);
+      _resetScreenSize(tester);
+    });
   });
 }
 
@@ -809,7 +850,11 @@ Future<void> _fillAndSubmit(WidgetTester tester) async {
   await tester.pumpAndSettle();
 
   await tester.tap(find.byType(ElevatedButton));
-  await tester.pump(const Duration(milliseconds: 20));
+  await tester.pumpAndSettle();
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
 }
 
 PatientFullRecord _fakePatientRecord({String? guardianDeviceUid}) {

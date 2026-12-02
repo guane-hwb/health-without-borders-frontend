@@ -53,6 +53,8 @@ class AuthRepository implements TokenProvider {
   @visibleForTesting
   static const String lockHashKey = _lockHashKey;
   static const String _lockHashKey = 'hwb_local_lock_hash';
+  static const String lockFailedAttemptsKey = _lockFailedAttemptsKey;
+  static const String _lockFailedAttemptsKey = 'hwb_lock_failed_attempts';
 
   static const String _pendingRevocationsKey = 'hwb_pending_logout_tokens';
 
@@ -73,6 +75,7 @@ class AuthRepository implements TokenProvider {
     _clockMarkKey,
     _sessionKey,
     _lockHashKey,
+    _lockFailedAttemptsKey,
   ];
 
   static const Duration clockRollbackTolerance = Duration(hours: 24);
@@ -108,6 +111,10 @@ class AuthRepository implements TokenProvider {
   final ValueNotifier<bool> _sessionExpired = ValueNotifier<bool>(false);
   ValueListenable<bool> get sessionExpired => _sessionExpired;
 
+  final ValueNotifier<int> _webPendingOnInvalidation = ValueNotifier<int>(0);
+  ValueListenable<int> get webPendingOnInvalidation =>
+      _webPendingOnInvalidation;
+
   final ValueNotifier<bool> _sessionWindowClosed = ValueNotifier<bool>(false);
 
   ValueListenable<bool> get sessionWindowClosed => _sessionWindowClosed;
@@ -131,6 +138,10 @@ class AuthRepository implements TokenProvider {
   void _updateSession(UserSession? session) {
     _session = session;
     _sessionNotifier.value = session;
+  }
+
+  void clearWebPendingInvalidationNotice() {
+    _webPendingOnInvalidation.value = 0;
   }
 
   // ── Login ─────────────────────────────────────────────────────────────────
@@ -190,6 +201,7 @@ class AuthRepository implements TokenProvider {
     _isLocalLocked.value = false;
 
     await _saveLocalLockHash(fetchedSession.email, password);
+    await resetLockFailures();
 
     if (rememberSession) {
       try {
@@ -317,6 +329,34 @@ class AuthRepository implements TokenProvider {
     } catch (_) {
       return false;
     }
+  }
+
+  Future<int> getLockFailures() async {
+    try {
+      final String? raw = await _secureStorage.read(
+        key: _lockFailedAttemptsKey,
+      );
+      return int.tryParse(raw ?? '') ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<int> incrementLockFailures() async {
+    final int next = (await getLockFailures()) + 1;
+    try {
+      await _secureStorage.write(
+        key: _lockFailedAttemptsKey,
+        value: next.toString(),
+      );
+    } catch (_) {}
+    return next;
+  }
+
+  Future<void> resetLockFailures() async {
+    try {
+      await _secureStorage.delete(key: _lockFailedAttemptsKey);
+    } catch (_) {}
   }
 
   Future<List<LocalPatientEntry>> pendingForeignRecordsForReview() =>
@@ -793,13 +833,23 @@ class AuthRepository implements TokenProvider {
   }
 
   Future<void> _invalidateSession() async {
-    // Raised before the session goes, while currentUser still names whose it
-    // was: the app asks that person for the password again over the open
-    // screen, and by the time anything rebuilds for the null session (Home
-    // sends a signed-out Home to the login) that prompt is already on top.
     _sessionExpired.value = true;
+    int pendingWeb = 0;
+    if (_isWeb) {
+      try {
+        pendingWeb =
+            await _localDb.getUnsyncedCount() +
+            await _localDb.getUnsyncedEmergencyLogCount();
+      } catch (_) {}
+    }
     await clearSession();
-    if (_isWeb) await wipeLocalPhi(force: true);
+    if (_isWeb) {
+      if (pendingWeb > 0) {
+        _webPendingOnInvalidation.value = pendingWeb;
+      } else {
+        await wipeLocalPhi(force: true);
+      }
+    }
     _sessionWindowClosed.value = false;
   }
 

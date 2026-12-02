@@ -1702,6 +1702,67 @@ void main() {
         );
       },
     );
+
+    test(
+      'onUpgrade v14 -> v15 desbloquea filas bloqueadas por fallo FHIR',
+      () async {
+        final path = await dbPath();
+        await deleteDatabase(path);
+
+        final v14 = await openDatabase(
+          path,
+          version: 14,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE local_patients (
+                patient_id    TEXT PRIMARY KEY,
+                device_uid    TEXT NOT NULL,
+                patient_name  TEXT NOT NULL,
+                record_json   TEXT NOT NULL,
+                is_synced     INTEGER NOT NULL DEFAULT 0,
+                sync_error    TEXT,
+                sync_error_code INTEGER,
+                created_at    TEXT NOT NULL,
+                attempts      INTEGER NOT NULL DEFAULT 0,
+                synced_at     TEXT,
+                revision      INTEGER NOT NULL DEFAULT 0,
+                owner_user_id TEXT,
+                organization_id TEXT,
+                pending_retired_reason TEXT
+              )
+            ''');
+          },
+        );
+        await v14.insert('local_patients', <String, Object?>{
+          'patient_id': 'fhir-blocked',
+          'device_uid': 'dev-fhir',
+          'patient_name': 'Ana G.',
+          'record_json': '{}',
+          'is_synced': 0,
+          'sync_error': 'Envío FHIR fallido: error',
+          'sync_error_code': 422,
+          'created_at': DateTime.now().toIso8601String(),
+          'attempts': 8,
+        });
+        await v14.close();
+
+        LocalDatabase.setInstanceForTesting(
+          LocalDatabase.forTesting(secureStorage: mockStorage),
+        );
+        final migrated = LocalDatabase.instance;
+
+        expect(await migrated.getBlockedCount(), equals(0));
+        expect(await migrated.getRetryablePendingCount(), equals(1));
+        final row = (await migrated.getUnsyncedRecords()).single;
+        expect(row.syncError, equals('fhir_pending'));
+        expect(row.syncErrorCode, equals(202));
+
+        await deleteDatabase(path);
+        LocalDatabase.setInstanceForTesting(
+          LocalDatabase.forTesting(secureStorage: mockStorage),
+        );
+      },
+    );
   });
 
   group('Log de emergencia — errores de base nativa', () {

@@ -47,6 +47,9 @@ void main() {
         organizationId: 'org-1',
       ),
     );
+    when(() => authRepo.getLockFailures()).thenAnswer((_) async => 0);
+    when(() => authRepo.incrementLockFailures()).thenAnswer((_) async => 1);
+    when(() => authRepo.resetLockFailures()).thenAnswer((_) async {});
   });
 
   // El mismo builder que lib/src/app.dart: el bloqueo es una capa sobre el
@@ -250,8 +253,6 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
-        // El logout sigue en la red: el bloqueo cubre todavía, y debajo ya
-        // está el login, no la paciente.
         expect(tester.takeException(), isNull);
         expect(auth.logouts, 1);
         expect(find.byType(LockScreen), findsOneWidget);
@@ -383,6 +384,33 @@ void main() {
       expect(find.text('Consultas abiertas: 2'), findsOneWidget);
       semantics.dispose();
     });
+
+    testWidgets(
+      'el contador de fallos sobrevive a reabrir la pantalla de bloqueo',
+      (tester) async {
+        await pumpLocked(tester);
+
+        for (var i = 0; i < 4; i++) {
+          await tester.enterText(passwordField(), 'errada-$i');
+          await tester.tap(find.text('Desbloquear'));
+          await tester.pump();
+        }
+        expect(auth.logouts, 0);
+        expect(find.byType(LockScreen), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await pumpLocked(tester);
+
+        await tester.enterText(passwordField(), 'errada-5');
+        await tester.tap(find.text('Desbloquear'));
+        await tester.pumpAndSettle();
+
+        expect(auth.logouts, 1);
+        expect(find.byType(LockScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
+      },
+    );
   });
 
   group('LockController — ciclo de vida de la aplicación', () {
@@ -520,6 +548,7 @@ class _LockAuth extends Fake implements AuthRepository {
 
   Completer<void>? logoutGate;
   int logouts = 0;
+  int lockFailures = 0;
 
   @override
   UserSession? get currentUser => _session.value;
@@ -547,9 +576,19 @@ class _LockAuth extends Fake implements AuthRepository {
   Future<void> logout({bool wipeLocalData = false}) async {
     logouts++;
     await logoutGate?.future;
+    lockFailures = 0;
     _locked.value = false;
     _session.value = null;
   }
+
+  @override
+  Future<int> getLockFailures() async => lockFailures;
+
+  @override
+  Future<int> incrementLockFailures() async => ++lockFailures;
+
+  @override
+  Future<void> resetLockFailures() async => lockFailures = 0;
 }
 
 /// La app con el mismo `builder` que lib/src/app.dart (sin la franja de la

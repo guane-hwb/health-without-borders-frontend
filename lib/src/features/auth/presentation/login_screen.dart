@@ -85,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordFocus = FocusNode();
   bool _isLoading = false;
   bool _obscurePassword = true;
-  bool _rememberSession = false;
+  bool _rememberSession = true;
 
   @override
   void initState() {

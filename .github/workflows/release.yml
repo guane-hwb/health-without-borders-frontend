@@ -195,9 +195,7 @@ jobs:
   # ── iOS (opcional: se activa con la variable de repositorio IOS_RELEASE_ENABLED=true) ──
   build-ios:
     name: Build iOS (IPA)
-    # NOTA: Se comenta temporalmente el 'if' para que compile en pruebas sin requerir la variable.
-    # Cuando tengan la cuenta oficial de Apple Developer, vuelvan a activar esta condicion:
-    # if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
+    if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
     needs: [prepare, verify]
     runs-on: macos-15
     env:
@@ -313,44 +311,57 @@ jobs:
 
       # ==============================================================================
       # COMPILACION SIN FIRMA ACTIVA (MODO PRUEBAS / SIDELOADLY)
-      # (ELIMINAR ESTOS 2 PASOS CUANDO SE ACTIVE LA SECCION DE ARRIBA PARA APP STORE)
+      # (ELIMINAR ESTOS PASOS CUANDO SE ACTIVE LA SECCION DE ARRIBA PARA APP STORE)
       # ==============================================================================
-      - name: Build iOS App without codesign
+      - name: Build iOS Archive without codesign (obfuscated)
         run: |
           mkdir -p build/debug-symbols-ios
-          flutter precache --ios
-          cd ios
-          pod install
-          cd ..
-          flutter build bundle \
+          flutter build ipa --release --no-codesign \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
+            --obfuscate --split-debug-info=build/debug-symbols-ios \
             --dart-define=ENV_FILE=.env.production
-          cd ios
-          xcodebuild build \
-            -workspace Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            EXPANDED_CODE_SIGN_IDENTITY=""
+
+      - name: Verify iOS version, dart-defines and debug symbols
+        run: |
+          if ! grep -q '^DART_DEFINES=.\+' ios/Flutter/Generated.xcconfig; then
+            echo "::error::DART_DEFINES no se escribió en ios/Flutter/Generated.xcconfig."
+            exit 1
+          fi
+
+          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::No se encontró $APP_PATH."
+            exit 1
+          fi
+
+          ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")"
+          if [ "$ACTUAL_VERSION" != "$BUILD_NAME" ]; then
+            echo "::error::CFBundleShortVersionString='$ACTUAL_VERSION', se esperaba '$BUILD_NAME'."
+            exit 1
+          fi
+
+          if [ -z "$(ls -A build/debug-symbols-ios)" ]; then
+            echo "::error::build/debug-symbols-ios está vacío."
+            exit 1
+          fi
+
+          echo "OK: iOS $ACTUAL_VERSION con DART_DEFINES y símbolos de depuración."
 
       - name: Package unsigned IPA
         run: |
           mkdir -p dist
-          APP_PATH=$(find ios/build -name "Runner.app" -type d | head -n 1)
+          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
           mkdir -p Payload
           cp -r "$APP_PATH" Payload/
-          zip -qr "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}.ipa" Payload
+          zip -qr "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}-unsigned.ipa" Payload
           rm -rf Payload
           tar -czf "debug-symbols-ios-${BUILD_NAME}+${BUILD_NUMBER}.tar.gz" -C build debug-symbols-ios
 
-      - name: Upload release files
+      - name: Upload unsigned IPA artifact (testing only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: dist-ios
+          name: unsigned-ios-ipa
           path: dist/*
           if-no-files-found: error
 

@@ -36,6 +36,11 @@ class VoiceTextArea extends StatefulWidget {
 
   @override
   State<VoiceTextArea> createState() => _VoiceTextAreaState();
+
+  @visibleForTesting
+  static void resetNetworkConsentForTesting() {
+    _VoiceTextAreaState._networkConsentAccepted = false;
+  }
 }
 
 class _VoiceTextAreaState extends State<VoiceTextArea>
@@ -44,7 +49,7 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
   bool _isListening = false;
   bool _speechAvailable = false;
   bool _usesNetworkRecognition = false;
-  bool _networkConsentAccepted = false;
+  static bool _networkConsentAccepted = false;
   String _baseText = '';
 
   late final AnimationController _pulseCtrl;
@@ -123,8 +128,8 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
         ),
         content: Text(
           isEs
-              ? 'Este equipo no garantiza reconocimiento de voz local. El audio dictado puede ser procesado por el servicio en red del sistema o del navegador. Evite dictar datos que identifiquen al paciente.'
-              : 'This device does not guarantee on-device speech recognition. Dictated audio may be processed by the system or browser network service. Avoid dictating patient-identifying information.',
+              ? 'En este equipo, el dictado usa internet para convertir su voz en texto. Para proteger la privacidad del paciente, dicte solo los síntomas o notas clínicas y evite mencionar nombres, documentos o teléfonos.'
+              : 'On this device, dictation uses the internet to turn your voice into text. To protect patient privacy, dictate only symptoms or clinical notes and avoid mentioning names, ID numbers, or phone numbers.',
         ),
         actions: [
           TextButton(

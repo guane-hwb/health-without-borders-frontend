@@ -50,6 +50,9 @@ class _GateAuth extends Fake implements AuthRepository {
   ValueListenable<bool> get isLocalLocked => _isLocalLocked;
 
   @override
+  Future<int> getLockFailures() async => 0;
+
+  @override
   void setLocalLocked(bool locked) {
     _isLocalLocked.value = locked;
   }

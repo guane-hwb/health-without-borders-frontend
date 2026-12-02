@@ -228,6 +228,7 @@ Widget _buildTestableWidget({
       userId: any(named: 'userId'),
       ownerUserId: any(named: 'ownerUserId'),
       organizationId: any(named: 'organizationId'),
+      reason: any(named: 'reason'),
     ),
   ).thenAnswer((_) async {});
 
@@ -258,7 +259,6 @@ Widget _buildTestableWidget({
         apiClient: ApiClient(baseUrl: 'http://localhost'),
         authRepository: auth,
       ),
-
       child: MaterialApp(
         localizationsDelegates: const [
           DefaultMaterialLocalizations.delegate,
@@ -273,6 +273,14 @@ Widget _buildTestableWidget({
 Future<void> _advanceToStep2(WidgetTester tester) async {
   await tester.enterText(find.byType(TextField), 'HWB-MENOR-05');
   await tester.tap(find.byType(OutlinedButton));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _submitManualGuardian(WidgetTester tester, String uid) async {
+  await tester.enterText(find.byType(TextField), uid);
+  await tester.tap(find.byType(OutlinedButton));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Continuar'));
   await tester.pumpAndSettle();
 }
 
@@ -660,11 +668,18 @@ void main() {
         await tester.pump();
         await _advanceToStep2(tester);
 
-        await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-01');
-        await tester.tap(find.byType(OutlinedButton));
-        await tester.pumpAndSettle();
+        await _submitManualGuardian(tester, 'HWB-GUARDIAN-01');
 
         expect(fakeRepo.lastCapturedGuardianUid, 'HWB-GUARDIAN-01');
+        verify(
+          () => mockDb.logEmergencyAccess(
+            patientUid: 'HWB-MENOR-05',
+            userId: any(named: 'userId'),
+            ownerUserId: any(named: 'ownerUserId'),
+            organizationId: any(named: 'organizationId'),
+            reason: 'manual_guardian_uid: nfc_unavailable',
+          ),
+        ).called(1);
       },
     );
 
@@ -682,9 +697,7 @@ void main() {
         await tester.pump();
         await _advanceToStep2(tester);
 
-        await tester.enterText(find.byType(TextField), '04 1a 2c de');
-        await tester.tap(find.byType(OutlinedButton));
-        await tester.pumpAndSettle();
+        await _submitManualGuardian(tester, '04 1a 2c de');
 
         expect(
           fakeRepo.lastCapturedGuardianUid?.toLowerCase(),
@@ -708,9 +721,7 @@ void main() {
       await tester.pump();
       await _advanceToStep2(tester);
 
-      await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-BAD');
-      await tester.tap(find.byType(OutlinedButton));
-      await tester.pumpAndSettle();
+      await _submitManualGuardian(tester, 'HWB-GUARDIAN-BAD');
 
       expect(find.text('Guardian inválido.'), findsOneWidget);
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
@@ -754,9 +765,7 @@ void main() {
       await tester.pump();
       await _advanceToStep2(tester);
 
-      await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-BAD');
-      await tester.tap(find.byType(OutlinedButton));
-      await tester.pumpAndSettle();
+      await _submitManualGuardian(tester, 'HWB-GUARDIAN-BAD');
 
       expect(
         find.textContaining('El dispositivo no corresponde a ningún cuidador'),
@@ -806,9 +815,7 @@ void main() {
 
         fakeRepo.throwNonApiError = true;
 
-        await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-02');
-        await tester.tap(find.byType(OutlinedButton));
-        await tester.pumpAndSettle();
+        await _submitManualGuardian(tester, 'HWB-GUARDIAN-02');
 
         expect(find.textContaining('Network unreachable'), findsOneWidget);
       },
@@ -1770,9 +1777,7 @@ void main() {
         await tester.tap(find.byIcon(Icons.wifi));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-01');
-        await tester.tap(find.byType(OutlinedButton));
-        await tester.pumpAndSettle();
+        await _submitManualGuardian(tester, 'HWB-GUARDIAN-01');
 
         expect(
           find.text(
@@ -1896,9 +1901,7 @@ void main() {
       await _advanceToStep2(tester);
 
       fakeRepo.throwRetired410 = true;
-      await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-01');
-      await tester.tap(find.byType(OutlinedButton));
-      await tester.pumpAndSettle();
+      await _submitManualGuardian(tester, 'HWB-GUARDIAN-01');
 
       verify(
         () => mockDb.markDevicesRetired(<String>['HWB-MENOR-05']),

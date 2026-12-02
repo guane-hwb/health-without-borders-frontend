@@ -210,6 +210,7 @@ void main() {
   setUp(() {
     controller = TextEditingController();
     mockOnDeviceSpeech(true);
+    VoiceTextArea.resetNetworkConsentForTesting();
   });
 
   tearDown(() {

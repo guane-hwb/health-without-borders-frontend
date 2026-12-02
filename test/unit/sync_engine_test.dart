@@ -485,8 +485,8 @@ void main() {
         verify(
           () => localDb.markSyncError(
             'A',
-            'Envío FHIR fallido: error',
-            statusCode: null,
+            'fhir_pending',
+            statusCode: 202,
             revision: 0,
           ),
         ).called(1);
@@ -890,8 +890,8 @@ void main() {
         verify(
           () => localDb.markSyncError(
             'A',
-            'Envío FHIR fallido: error',
-            statusCode: null,
+            'fhir_pending',
+            statusCode: 202,
             revision: 3,
           ),
         ).called(1);
@@ -2021,11 +2021,12 @@ void main() {
         when(
           () => localDb.markEmergencyLogsSynced(any()),
         ).thenAnswer((_) async {});
-        when(
-          () => patientRepo.reportEmergencyAccess(any()),
-        ).thenAnswer((invocation) async {
-            final entries = invocation.positionalArguments.first
-              as List<Map<String, Object?>>;
+        when(() => patientRepo.reportEmergencyAccess(any())).thenAnswer((
+          invocation,
+        ) async {
+          final entries =
+              invocation.positionalArguments.first
+                  as List<Map<String, Object?>>;
           final hasTooLong = entries.any(
             (e) => ((e['reason'] as String?) ?? '').length > 64,
           );
@@ -2634,5 +2635,26 @@ void main() {
         ),
       ).called(1);
     });
+
+    test(
+      'un fallo FHIR repetido (octavo intento o más) nunca bloquea la fila como 422',
+      () async {
+        stubOneEntry('FHIR-10');
+        when(() => patientRepo.syncPatient(any())).thenAnswer(
+          (_) async => buildResponse('success', fhirStatus: 'error'),
+        );
+
+        await engine.syncAll();
+
+        verify(
+          () => localDb.markSyncError(
+            'FHIR-10',
+            'fhir_pending',
+            statusCode: 202,
+            revision: 0,
+          ),
+        ).called(1);
+      },
+    );
   });
 }

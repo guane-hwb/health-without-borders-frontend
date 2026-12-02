@@ -1042,6 +1042,7 @@ void main() {
       ).thenAnswer((_) async => _meResponse());
 
       await repo.login(email: 'a@b.com', password: 'x');
+      clearInteractions(storage);
       await repo.clearSession();
 
       expect(repo.currentUser, isNull);
@@ -1054,6 +1055,7 @@ void main() {
         AuthRepository.clockMarkKey,
         AuthRepository.sessionKey,
         AuthRepository.lockHashKey,
+        AuthRepository.lockFailedAttemptsKey,
       ]) {
         verify(() => storage.delete(key: key)).called(1);
       }
@@ -2078,6 +2080,37 @@ void main() {
         verifyNever(() => localDb.destroyEncryptionKey());
       },
     );
+
+    test(
+      'en web, invalidar la sesión con pendientes no borra sin avisar',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'expired-refresh');
+        when(
+          () => api.postJson(
+            path: '/api/v1/login/refresh',
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(ApiException('Expired', statusCode: 401));
+        when(
+          () =>
+              localDb.getUnsyncedCount(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => 2);
+        when(
+          () => localDb.getUnsyncedEmergencyLogCount(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => 0);
+
+        await webRepo.refreshAccessToken();
+
+        expect(webRepo.sessionExpired.value, isTrue);
+        expect(webRepo.webPendingOnInvalidation.value, equals(2));
+        verifyNever(() => localDb.clearAll());
+        verifyNever(() => localDb.destroyEncryptionKey());
+      },
+    );
   });
 
   group('logout()', () {
@@ -2549,6 +2582,36 @@ void main() {
         expect(repo.hasToken, isFalse);
       },
     );
+  });
+
+  group('contador persistente de intentos de desbloqueo', () {
+    test('incrementa, lee y reinicia en el almacén seguro', () async {
+      String? stored;
+      when(
+        () => storage.read(key: AuthRepository.lockFailedAttemptsKey),
+      ).thenAnswer((_) async => stored);
+      when(
+        () => storage.write(
+          key: AuthRepository.lockFailedAttemptsKey,
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((inv) async {
+        stored = inv.namedArguments[#value] as String?;
+      });
+      when(
+        () => storage.delete(key: AuthRepository.lockFailedAttemptsKey),
+      ).thenAnswer((_) async {
+        stored = null;
+      });
+
+      expect(await repo.getLockFailures(), 0);
+      expect(await repo.incrementLockFailures(), 1);
+      expect(await repo.incrementLockFailures(), 2);
+      expect(await repo.getLockFailures(), 2);
+
+      await repo.resetLockFailures();
+      expect(await repo.getLockFailures(), 0);
+    });
   });
 }
 

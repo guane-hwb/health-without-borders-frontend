@@ -205,7 +205,7 @@ class LocalDatabase {
   ];
 
   static const String _dbName = 'hwb_patients.db';
-  static const int _dbVersion = 14;
+  static const int _dbVersion = 15;
   static const String _table = 'local_patients';
   static const String _chipStatusTable = 'nfc_chip_status';
   static const String _emergencyLogTable = 'emergency_access_log';
@@ -1168,6 +1168,17 @@ class LocalDatabase {
         if (oldVersion < 14) {
           await _createWriteMetricTable(db);
         }
+
+        if (oldVersion < 15) {
+          final info = await db.rawQuery('PRAGMA table_info($_table)');
+          final bool hasSyncError = info.any((r) => r['name'] == 'sync_error');
+          if (hasSyncError) {
+            await db.update(_table, <String, Object?>{
+              'sync_error': 'fhir_pending',
+              'sync_error_code': 202,
+            }, where: "sync_error LIKE 'Envío FHIR fallido:%'");
+          }
+        }
       },
     );
     await _migratePlaintextRows(opened);
@@ -1994,16 +2005,8 @@ class LocalDatabase {
 
   Future<int> getUnsyncedCount({String? ownerUserId}) async {
     if (_isWeb) {
-      final store = await _webAllPatients();
-      return store
-          .where(
-            (r) =>
-                (r['is_synced'] as int) == 0 &&
-                (ownerUserId == null ||
-                    r['owner_user_id'] == null ||
-                    r['owner_user_id'] == ownerUserId),
-          )
-          .length;
+      final records = await getUnsyncedRecords(ownerUserId: ownerUserId);
+      return records.length;
     }
     final db = await _database;
     final String sql = ownerUserId != null

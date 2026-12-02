@@ -1,6 +1,7 @@
 // lib/src/core/storage/web_storage_js.dart
 
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:idb_shim/idb_browser.dart';
 
@@ -105,4 +106,21 @@ Future<void> deleteWebStorageByPrefix(String prefix) async {
     await store.delete(entry.key);
   }
   await txn.completed;
+}
+
+@JS('window.onbeforeunload')
+external set _onBeforeUnload(JSFunction? handler);
+
+bool _beforeUnloadActive = false;
+
+void setWebBeforeUnloadWarning(bool enabled) {
+  if (_beforeUnloadActive == enabled) return;
+  _beforeUnloadActive = enabled;
+  if (enabled) {
+    _onBeforeUnload = ((JSAny? event) {
+      return 'Hay cambios clínicos sin sincronizar.'.toJS;
+    }).toJS;
+  } else {
+    _onBeforeUnload = null;
+  }
 }
