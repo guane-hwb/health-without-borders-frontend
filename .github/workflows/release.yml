@@ -174,6 +174,10 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}.aab"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}.apk"
           (cd build/web && zip -qr "../../dist/hwb-web-${BUILD_NAME}+${BUILD_NUMBER}.zip" .)
+          # SBOM de los paquetes que lleva la app; queda en la Release y en SHA256SUMS.
+          python3 scripts/generate_sbom.py --strict \
+            --version "${BUILD_NAME}+${BUILD_NUMBER}" \
+            --output "dist/hwb-sbom-${BUILD_NAME}+${BUILD_NUMBER}.cdx.json"
           tar -czf "debug-symbols-android-${BUILD_NAME}+${BUILD_NUMBER}.tar.gz" -C build debug-symbols
 
       - name: Remove keystore from the runner
