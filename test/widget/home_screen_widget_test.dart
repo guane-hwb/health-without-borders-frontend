@@ -530,6 +530,9 @@ void main() {
     testWidgets('el aviso al cerrar sesión cuenta solo lo propio', (
       tester,
     ) async {
+      HomeScreen.debugIsWebOverride = false;
+      addTearDown(() => HomeScreen.debugIsWebOverride = null);
+
       await tester.pumpWidget(_wrapHome(user: _session(UserRole.doctor)));
       await tester.pumpAndSettle();
 
