@@ -1652,6 +1652,20 @@ void main() {
           ).called(1);
         },
       );
+
+      testWidgets(
+        'El texto de acceso de emergencia menciona identificación y documento',
+        (tester) async {
+          await reachOfflineGate(tester, triage: makeTriage(minor: true));
+
+          expect(
+            find.text(
+              'Muestra los datos de triaje del chip (identificación, documento, alergias, tipo de sangre y condiciones crónicas). Queda registrado.',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
     },
   );
 

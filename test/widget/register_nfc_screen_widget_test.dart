@@ -158,7 +158,6 @@ void main() {
   void stubDefaults() {
     final activeUser = user();
     when(() => auth.currentUser).thenReturn(activeUser);
-    when(() => auth.getCurrentUser()).thenAnswer((_) async => activeUser);
     when(() => auth.restoreSession()).thenAnswer((_) async => activeUser);
     when(
       () => auth.sessionNotifier,

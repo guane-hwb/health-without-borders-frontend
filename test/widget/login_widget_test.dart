@@ -97,9 +97,6 @@ class FakeAuthRepository implements AuthRepository {
   ValueListenable<String?> get accountInactiveCode => inactiveCode;
 
   @override
-  Future<UserSession?> getCurrentUser() async => _session;
-
-  @override
   Future<String> getAccessToken({bool forceRefresh = false}) async => '';
 
   @override
@@ -805,7 +802,13 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.next);
       await tester.pump();
 
-      expect(tester.takeException(), isNull);
+      final passwordEditable = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextFormField).last,
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(passwordEditable.focusNode.hasFocus, isTrue);
     });
 
     testWidgets('onSubmitted en contraseña ejecuta el método de login', (

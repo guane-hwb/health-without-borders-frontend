@@ -79,11 +79,6 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Create env files
-        run: |
-          printf 'API_BASE_URL=%s\n' "$API_BASE_URL" > .env
-          cp .env .env.production
-
       - name: Analyze
         run: flutter analyze --fatal-infos --fatal-warnings
 
@@ -148,20 +143,30 @@ jobs:
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
             --obfuscate --split-debug-info=build/debug-symbols \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
           flutter build apk --release \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
             --obfuscate --split-debug-info=build/debug-symbols \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
       - name: Build Web Release
         run: |
           flutter build web --release \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Harden Web CSP for release
+        run: |
+          API_ORIGIN="$(echo "$API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
+          sed -i "s#'unsafe-inline' https://www\.gstatic\.com#https://www.gstatic.com#g" build/web/index.html
+          sed -i "s#http://localhost:\* ws://localhost:\* https:;#${API_ORIGIN};#g" build/web/index.html
+          if grep -qE "unsafe-eval|localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
+            echo "::error::La CSP de build/web/index.html no quedó endurecida."
+            exit 1
+          fi
 
       - name: Package artifacts
         run: |
@@ -217,11 +222,6 @@ jobs:
 
       - name: Install Dependencies
         run: flutter pub get
-
-      - name: Setup Release Environment
-        run: |
-          printf 'API_BASE_URL=%s\n' "$API_BASE_URL" > .env
-          cp .env .env.production
 
       # ==============================================================================
       # FIRMA OFICIAL APP STORE / TESTFLIGHT
@@ -320,7 +320,7 @@ jobs:
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
             --obfuscate --split-debug-info=build/debug-symbols-ios \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
       - name: Verify iOS version, dart-defines and debug symbols
         run: |
@@ -343,6 +343,11 @@ jobs:
 
           if [ -z "$(ls -A build/debug-symbols-ios)" ]; then
             echo "::error::build/debug-symbols-ios está vacío."
+            exit 1
+          fi
+
+          if /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity' "$APP_PATH/Info.plist" 2>/dev/null | grep -q 'NSExceptionAllowsInsecureHTTPLoads'; then
+            echo "::error::Info.plist de Release contiene NSExceptionAllowsInsecureHTTPLoads."
             exit 1
           fi
 

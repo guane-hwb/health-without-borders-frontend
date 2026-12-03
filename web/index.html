@@ -7,15 +7,15 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
 
 <meta http-equiv="Content-Security-Policy" content="
-    default-src 'self';
-    script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' 'unsafe-inline' https://www.gstatic.com;
-    style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob: https://www.gstatic.com;
-    font-src 'self' data: https://fonts.gstatic.com;
-    connect-src 'self' https: http: ws: wss:;
-    base-uri 'self';
-    form-action 'none';
-    object-src 'none'">
+  default-src 'self';
+  script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' https://www.gstatic.com;
+  style-src 'self' 'unsafe-inline';
+  img-src 'self' data: blob: https://www.gstatic.com;
+  font-src 'self' data: https://fonts.gstatic.com;
+  connect-src 'self' https://www.gstatic.com https://fonts.gstatic.com http://localhost:* ws://localhost:* https:;
+  base-uri 'self';
+  form-action 'none';
+  object-src 'none'">
   <meta name="referrer" content="no-referrer">
 
   <meta name="description" content="Health Without Borders — historia clínica offline para niñez migrante.">

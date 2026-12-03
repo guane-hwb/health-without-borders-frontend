@@ -902,8 +902,8 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
                 const SizedBox(height: 4),
                 Text(
                   isEs
-                      ? 'Muestra solo alergias, tipo de sangre y condiciones crónicas. Queda registrado.'
-                      : 'Shows only allergies, blood type and chronic conditions. It is logged.',
+                      ? 'Muestra los datos de triaje del chip (identificación, documento, alergias, tipo de sangre y condiciones crónicas). Queda registrado.'
+                      : 'Shows the chip triage data (identification, ID document, allergies, blood type and chronic conditions). It is logged.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AppColors.white.withValues(alpha: 0.8),

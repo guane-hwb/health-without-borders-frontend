@@ -1620,25 +1620,6 @@ class LocalDatabase {
     );
   }
 
-  Future<int> getOrphanedEmergencyLogCount() async {
-    if (_isWeb) {
-      final logs = await _webAllLogRows();
-      return logs
-          .where(
-            (r) =>
-                ((r['is_synced'] as num?)?.toInt() ?? 0) == 0 &&
-                r['owner_user_id'] == null,
-          )
-          .length;
-    }
-    final db = await _database;
-    final result = await db!.rawQuery(
-      'SELECT COUNT(*) as cnt FROM $_emergencyLogTable '
-      'WHERE is_synced = 0 AND owner_user_id IS NULL',
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
   Future<void> _persistEmergencyClientEventId(int? id, String cid) async {
     if (id == null) return;
     if (_isWeb) {
@@ -2038,23 +2019,6 @@ class LocalDatabase {
                 'WHERE is_synced = 0 AND (owner_user_id = ? OR owner_user_id IS NULL)'
           : 'SELECT COUNT(*) as cnt FROM $_emergencyLogTable WHERE is_synced = 0',
       ownerUserId != null ? [ownerUserId] : [],
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  Future<int> getOrphanedPendingCount() async {
-    if (_isWeb) {
-      final store = await _webAllPatients();
-      return store
-          .where(
-            (r) => (r['is_synced'] as int) == 0 && r['owner_user_id'] == null,
-          )
-          .length;
-    }
-    final db = await _database;
-    final result = await db!.rawQuery(
-      'SELECT COUNT(*) as cnt FROM $_table '
-      'WHERE is_synced = 0 AND owner_user_id IS NULL',
     );
     return Sqflite.firstIntValue(result) ?? 0;
   }
@@ -2569,14 +2533,36 @@ class LocalDatabase {
     }
   }
 
-  Future<void> clearAll() async {
+  Future<void> clearAll({String? ownerUserId}) async {
     if (_isWeb) {
       await _withWebLock(() async {
-        await _webDeleteByPrefix(_webPatientPrefix);
-        await _webDeleteByPrefix(_webChipPrefix);
-        await _webDeleteByPrefix(_webNoticePrefix);
-        await _webRemove(_webStoreKey);
-        await _webRemove(_webChipKey);
+        if (ownerUserId == null) {
+          await _webDeleteByPrefix(_webPatientPrefix);
+          await _webDeleteByPrefix(_webChipPrefix);
+          await _webDeleteByPrefix(_webNoticePrefix);
+          await _webRemove(_webStoreKey);
+          await _webRemove(_webChipKey);
+        } else {
+          final allPatients = await _webAllPatients();
+          for (final row in allPatients) {
+            final bool isSynced = (row['is_synced'] as num?)?.toInt() == 1;
+            final bool isOwner = row['owner_user_id'] == ownerUserId;
+            if (!isSynced && !isOwner) continue;
+            final pid = row['patient_id'] as String?;
+            if (pid != null && pid.isNotEmpty) {
+              await _webDeletePatient(pid);
+            }
+          }
+          for (final e in await _webList(_webNoticePrefix)) {
+            if (e.key.contains('::quarantine::')) continue;
+            try {
+              final row = jsonDecode(e.value) as Map<String, dynamic>;
+              if (row['owner_user_id'] == ownerUserId) {
+                await _webRemove(e.key);
+              }
+            } catch (_) {}
+          }
+        }
 
         final allKeyVersions = await _webAllKeyVersionRows();
         for (final row in allKeyVersions) {
@@ -2598,6 +2584,9 @@ class LocalDatabase {
               row['is_synced'] == '1' ||
               (row['is_synced'] as num?)?.toInt() == 1;
           if (!isSynced) continue;
+          if (ownerUserId != null && row['owner_user_id'] != ownerUserId) {
+            continue;
+          }
           final id = (row['id'] as num?)?.toInt();
           if (id != null) {
             await _webRemove('$_webLogPrefix$id');
@@ -2606,7 +2595,28 @@ class LocalDatabase {
       });
       return;
     }
+
     final db = await _database;
+    if (ownerUserId != null) {
+      await db!.delete(
+        _table,
+        where: 'is_synced = 1 OR owner_user_id = ?',
+        whereArgs: <Object>[ownerUserId],
+      );
+      await db.delete(
+        _syncNoticeTable,
+        where: 'owner_user_id = ?',
+        whereArgs: <Object>[ownerUserId],
+      );
+      await db.delete(
+        _emergencyLogTable,
+        where: 'is_synced = 1 AND owner_user_id = ?',
+        whereArgs: <Object>[ownerUserId],
+      );
+      await db.delete(_keyVersionTable, where: 'is_synced = 1');
+      return;
+    }
+
     await db!.delete(_table);
     await db.delete(_chipStatusTable);
     await db.delete(_syncNoticeTable);

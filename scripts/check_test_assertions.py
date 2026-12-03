@@ -19,7 +19,13 @@ def check_file(path):
         end = matches[i + 1].start() if i + 1 < len(matches) else len(content)
         body = content[start:end]
         
-        has_expect = 'expect(' in body or 'expectLater(' in body or 'verify(' in body
+        has_expect = (
+            'expect(' in body
+            or 'expectLater(' in body
+            or 'verify(' in body
+            or 'verifyNever(' in body
+            or 'verifyInOrder(' in body
+        )
         has_take_exception = 'takeException()' in body
         
         if not has_expect:

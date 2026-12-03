@@ -203,6 +203,7 @@ void main() {
       await tester.pump();
       await tester.pumpWidget(_wrap(const SizedBox.shrink()));
       await tester.pump();
+      expect(find.byType(LossOfWristbandScreen), findsNothing);
       _resetScreenSize(tester);
     });
   });

@@ -476,7 +476,7 @@ void main() {
         );
 
         await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-        expect(tester.takeException(), isNull);
+        expect(find.byType(EditGuardianSheet), findsNothing);
       },
     );
   });
@@ -584,7 +584,7 @@ void main() {
           await tester.tap(selectorInkWell);
           await tester.pumpAndSettle();
 
-          expect(tester.takeException(), isNull);
+          expect(find.byType(EditGuardianSheet), findsOneWidget);
         },
       );
 

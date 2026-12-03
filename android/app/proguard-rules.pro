@@ -9,7 +9,7 @@
 
 # SQFlite & Secure Storage
 -keep class com.tekartik.sqflite.** { *; }
--keep class com.it_next.flutter_secure_storage.** { *; }
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
 
 # Cryptography / Tink / AES
 -keep class com.google.crypto.tink.** { *; }

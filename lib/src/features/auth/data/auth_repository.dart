@@ -359,33 +359,7 @@ class AuthRepository implements TokenProvider {
     } catch (_) {}
   }
 
-  Future<List<LocalPatientEntry>> pendingForeignRecordsForReview() =>
-      _localDb.getUnsyncedRecords(ownerUserId: _session?.id);
-
-  Future<List<Map<String, Object?>>> pendingForeignEmergencyLogsForReview() =>
-      _localDb.pendingEmergencyAccessLogs(ownerUserId: _session?.id);
-
-  Future<void> discardForeignPendingData() async {
-    await _localDb.clearAll();
-    await _localDb.destroyEncryptionKey();
-    try {
-      await _secureStorage.delete(key: _lastUserIdKey);
-    } catch (_) {}
-  }
-
   // ── Session ───────────────────────────────────────────────────────────────
-
-  Future<UserSession?> getCurrentUser() async {
-    if (_session != null) return _session;
-    try {
-      final String? token = _cachedToken ?? await _readStoredToken();
-      if (token == null || token.isEmpty) return null;
-      _updateSession(await _fetchMe(token));
-    } catch (_) {
-      return null;
-    }
-    return _session;
-  }
 
   Future<UserSession?> restoreSession() async {
     if (_session != null) return _session;
@@ -808,21 +782,21 @@ class AuthRepository implements TokenProvider {
 
   Future<bool> wipeLocalPhi({bool force = false}) async {
     try {
+      final String? owner = force ? null : _session?.id;
       if (!force) {
         final int pendingPatients = await _localDb.getUnsyncedCount(
-          ownerUserId: _session?.id,
+          ownerUserId: owner,
         );
         final int pendingEmergencyLogs = await _localDb
-            .getUnsyncedEmergencyLogCount(ownerUserId: _session?.id);
+            .getUnsyncedEmergencyLogCount(ownerUserId: owner);
         if (pendingPatients > 0 || pendingEmergencyLogs > 0) {
           return false;
         }
       }
-      await _localDb.clearAll();
-      final int remainingLogs = await _localDb.getUnsyncedEmergencyLogCount(
-        ownerUserId: _session?.id,
-      );
-      if (remainingLogs == 0 || force) {
+      await _localDb.clearAll(ownerUserId: owner);
+      final int remainingPatients = await _localDb.getUnsyncedCount();
+      final int remainingLogs = await _localDb.getUnsyncedEmergencyLogCount();
+      if ((remainingPatients == 0 && remainingLogs == 0) || force) {
         await _localDb.destroyEncryptionKey();
       }
       return true;

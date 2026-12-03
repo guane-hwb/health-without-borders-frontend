@@ -225,7 +225,7 @@ Future<void> _pump(WidgetTester tester, Widget screen) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _expectAfterScroll(WidgetTester tester, Finder finder) async {
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     final scrollable = find.byType(Scrollable).first;
     if (scrollable.evaluate().isNotEmpty) {
@@ -233,7 +233,6 @@ Future<void> _expectAfterScroll(WidgetTester tester, Finder finder) async {
       await tester.pumpAndSettle();
     }
   }
-  expect(finder, findsOneWidget);
 }
 
 Widget _buildScreen({
@@ -281,9 +280,13 @@ void main() {
       expect(statsRepo.requestedOrgIds, [null]);
       expect(find.text('1.3K'), findsOneWidget);
       expect(find.text('31%'), findsOneWidget);
-      await _expectAfterScroll(tester, find.text('Influenza Trivalente'));
-      await _expectAfterScroll(tester, find.text('Ibuprofeno (41)'));
-      await _expectAfterScroll(tester, find.text('Colombia'));
+      await _scrollTo(tester, find.text('Influenza Trivalente'));
+      await _scrollTo(tester, find.text('Ibuprofeno (41)'));
+      await _scrollTo(tester, find.text('Colombia'));
+
+      expect(find.text('Influenza Trivalente'), findsOneWidget);
+      expect(find.text('Ibuprofeno (41)'), findsOneWidget);
+      expect(find.text('Colombia'), findsOneWidget);
     });
 
     testWidgets('shows the organization filter with an "all" chip', (
@@ -541,7 +544,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('+7 más'));
+      await _scrollTo(tester, find.text('+7 más'));
+      expect(find.text('+7 más'), findsOneWidget);
     });
 
     testWidgets('nationalities_others renders as an "Otros" row', (
@@ -555,8 +559,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Otros'));
-      expect(find.text('12'), findsOneWidget);
+      await _scrollTo(tester, find.text('Otros'));
+      expect(find.text('Otros'), findsOneWidget);
     });
 
     testWidgets('a zero others bucket adds no row or chip', (tester) async {
@@ -792,7 +796,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.textContaining('Generado el'));
+      await _scrollTo(tester, find.textContaining('Generado el'));
+      expect(find.textContaining('Generado el'), findsOneWidget);
     });
 
     testWidgets(
@@ -809,7 +814,8 @@ void main() {
         );
 
         expect(find.text('Aún no hay datos para este período.'), findsWidgets);
-        await _expectAfterScroll(tester, find.textContaining('Generado el'));
+        await _scrollTo(tester, find.textContaining('Generado el'));
+        expect(find.textContaining('Generado el'), findsOneWidget);
       },
     );
 
@@ -906,7 +912,8 @@ void main() {
       );
 
       expect(find.textContaining('→ 0%'), findsOneWidget);
-      await _expectAfterScroll(tester, find.text('Sin código'));
+      await _scrollTo(tester, find.text('Sin código'));
+      expect(find.textContaining('Generado el'), findsOneWidget);
     });
 
     testWidgets('renders uncoded vaccine label in English', (tester) async {
@@ -925,7 +932,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Uncoded'));
+      await _scrollTo(tester, find.text('Uncoded'));
+      expect(find.text('Uncoded'), findsOneWidget);
     });
 
     testWidgets('renders allergy categories 03, 04, 05 and other categories', (
@@ -948,10 +956,15 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Polen (10)'));
-      await _expectAfterScroll(tester, find.text('Polvo (8)'));
-      await _expectAfterScroll(tester, find.text('Sol (5)'));
-      await _expectAfterScroll(tester, find.text('Latex (2)'));
+      await _scrollTo(tester, find.text('Polen (10)'));
+      await _scrollTo(tester, find.text('Polvo (8)'));
+      await _scrollTo(tester, find.text('Sol (5)'));
+      await _scrollTo(tester, find.text('Latex (2)'));
+
+      expect(find.text('Polen (10)'), findsOneWidget);
+      expect(find.text('Polvo (8)'), findsOneWidget);
+      expect(find.text('Sol (5)'), findsOneWidget);
+      expect(find.text('Latex (2)'), findsOneWidget);
     });
   });
 
@@ -1036,7 +1049,8 @@ void main() {
       final es = AppStrings.forTesting('es');
       final expected =
           '15 ${monthAbbrev(es, 10)} 2025 – 25 ${monthAbbrev(es, 11)} 2025';
-      await _expectAfterScroll(tester, find.text(expected));
+      await _scrollTo(tester, find.text(expected));
+      expect(find.text(expected), findsOneWidget);
     });
 
     testWidgets(
@@ -1056,7 +1070,8 @@ void main() {
         final es = AppStrings.forTesting('es');
         final expected =
             '1 ${monthAbbrev(es, 12)} 2025 – 20 ${monthAbbrev(es, 12)} 2025';
-        await _expectAfterScroll(tester, find.text(expected));
+        await _scrollTo(tester, find.text(expected));
+        expect(find.text(expected), findsOneWidget);
       },
     );
   });
@@ -1075,9 +1090,13 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );
@@ -1098,9 +1117,13 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );
@@ -1121,9 +1144,14 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );

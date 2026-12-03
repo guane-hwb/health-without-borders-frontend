@@ -195,7 +195,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
   bool get _hasUnsyncedChanges => _draft != _original;
 
   UserRole get _currentRole =>
-      AppScope.of(context).authRepository.currentUser?.role ?? UserRole.doctor;
+      AppScope.of(context).authRepository.currentUser?.role ?? UserRole.unknown;
 
   Future<void> _markNfcChipsDirtyIfChanged(LocalDatabase db) async {
     if (_draft.patientId.isEmpty || _original == _draft) return;

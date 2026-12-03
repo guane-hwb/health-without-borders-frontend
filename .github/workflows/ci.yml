@@ -42,11 +42,6 @@ jobs:
             exit 1
           fi
 
-      - name: Create env files for CI
-        run: |
-          echo "API_BASE_URL=http://localhost:8000" > .env
-          echo "API_BASE_URL=https://api-ci.healthwithoutborders.org" > .env.production
-
       - name: Analyze
         run: flutter analyze --fatal-infos --fatal-warnings
 
@@ -64,11 +59,27 @@ jobs:
       - name: Test with coverage
         run: flutter test --coverage
 
+      - name: Verificar que todos los tests tengan aserciones reales
+        run: python3 scripts/check_test_assertions.py
+
+      - name: Web widget tests (Chrome)
+        run: flutter test --platform chrome test/widget/home_screen_widget_test.dart
+
       - name: Build APK (Debug)
         run: flutter build apk --debug
 
       - name: Build Web (Release)
         run: flutter build web --release --dart-define=ENV_FILE=.env.production
+
+      - name: Harden Web CSP for release
+        run: |
+          API_ORIGIN="$(echo "$API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
+          sed -i "s#'unsafe-inline' https://www\.gstatic\.com#https://www.gstatic.com#g" build/web/index.html
+          sed -i "s#http://localhost:\* ws://localhost:\* https:;#${API_ORIGIN};#g" build/web/index.html
+          if grep -qE "unsafe-eval|localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
+            echo "::error::La CSP de build/web/index.html no quedó endurecida."
+            exit 1
+          fi
 
       - name: Set up Node (for Web smoke test)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -119,17 +130,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Crear env de release INTENCIONALMENTE inválido (HTTP)
-        run: |
-          rm -f .env .env.production assets/.env.production
-          echo "API_BASE_URL=http://insecure-should-be-blocked.example.com" > .env
-          echo "API_BASE_URL=http://insecure-should-be-blocked.example.com" > .env.production
-          if [ -d "assets" ]; then
-            echo "API_BASE_URL=http://insecure-should-be-blocked.example.com" > assets/.env.production
-          fi
-
       - name: Build Web (Release) con configuración inválida
-        run: flutter build web --release --no-pub --dart-define=ENV_FILE=.env.production
+        run: flutter build web --release --no-pub --dart-define=API_BASE_URL=http://insecure-should-be-blocked.example.com
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

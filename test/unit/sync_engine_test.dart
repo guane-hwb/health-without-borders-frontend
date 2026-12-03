@@ -936,7 +936,7 @@ void main() {
       final done = Completer<void>();
       engine.savedRecords.listen(null, onDone: done.complete);
       engine.dispose();
-      await done.future;
+      await expectLater(done.future, completes);
     });
   });
 

@@ -80,7 +80,6 @@ class FakeAuthRepository extends Mock implements AuthRepository {
         );
   }
 
-  @override
   Future<UserSession?> getCurrentUser() async => currentUser;
 
   @override

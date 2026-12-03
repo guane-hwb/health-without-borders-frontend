@@ -1013,6 +1013,8 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        expect(find.byType(ManageUsersScreen), findsOneWidget);
+
         tester.view.resetPhysicalSize();
       },
     );

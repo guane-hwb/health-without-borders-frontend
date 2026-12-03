@@ -98,7 +98,34 @@ void main() {
     ).thenAnswer((_) async {});
     when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
     when(() => storage.deleteAll()).thenAnswer((_) async {});
+
+    when(
+      () => localDb.clearAll(ownerUserId: any(named: 'ownerUserId')),
+    ).thenAnswer((_) async {});
   });
+
+  void stubLogin({
+    Map<String, dynamic> token = const <String, dynamic>{},
+    String email = 'doc@hwb.org',
+  }) {
+    when(
+      () => api.postForm(
+        path: any(named: 'path'),
+        form: any(named: 'form'),
+      ),
+    ).thenAnswer(
+      (_) async => <String, dynamic>{
+        'access_token': _validJwt(email),
+        ...token,
+      },
+    );
+    when(
+      () => api.getJson(
+        path: any(named: 'path'),
+        headers: any(named: 'headers'),
+      ),
+    ).thenAnswer((_) async => _meResponse(email: email));
+  }
 
   group('la cola offline sobrevive al cierre de sesión', () {
     test('clearSession NUNCA borra la base local', () async {
@@ -170,6 +197,25 @@ void main() {
         await repo.logout(wipeLocalData: true);
 
         verifyNever(() => localDb.clearAll());
+        verifyNever(() => localDb.destroyEncryptionKey());
+      },
+    );
+
+    test(
+      'wipeLocalPhi con sesión activa borra solo lo del usuario y conserva la clave si otro usuario tiene pendientes',
+      () async {
+        stubLogin();
+        await repo.login(email: 'doc@hwb.org', password: 'x');
+
+        when(
+          () => localDb.getUnsyncedCount(ownerUserId: '42'),
+        ).thenAnswer((_) async => 0);
+        when(() => localDb.getUnsyncedCount()).thenAnswer((_) async => 2);
+
+        final wiped = await repo.wipeLocalPhi();
+
+        expect(wiped, isTrue);
+        verify(() => localDb.clearAll(ownerUserId: '42')).called(1);
         verifyNever(() => localDb.destroyEncryptionKey());
       },
     );
@@ -952,79 +998,6 @@ void main() {
     );
   });
 
-  group('getCurrentUser()', () {
-    test('devuelve _session cacheada sin llamar a storage', () async {
-      final jwt = _validJwt('a@b.com');
-      when(
-        () => api.postForm(
-          path: any(named: 'path'),
-          form: any(named: 'form'),
-        ),
-      ).thenAnswer((_) async => {'access_token': jwt});
-      when(
-        () => api.getJson(
-          path: any(named: 'path'),
-          headers: any(named: 'headers'),
-        ),
-      ).thenAnswer((_) async => _meResponse(email: 'a@b.com'));
-
-      await repo.login(email: 'a@b.com', password: 'x');
-      clearInteractions(storage);
-
-      final user = await repo.getCurrentUser();
-
-      expect(user?.email, 'a@b.com');
-      verifyNever(() => storage.read(key: any(named: 'key')));
-    });
-
-    test('sin sesión: lee token y llama /me', () async {
-      final jwt = _validJwt('fresh@hwb.org');
-      when(
-        () => storage.read(key: AuthRepository.tokenKey),
-      ).thenAnswer((_) async => jwt);
-      when(
-        () => api.getJson(
-          path: any(named: 'path'),
-          headers: any(named: 'headers'),
-        ),
-      ).thenAnswer((_) async => _meResponse(email: 'fresh@hwb.org'));
-
-      final user = await repo.getCurrentUser();
-
-      expect(user?.email, 'fresh@hwb.org');
-    });
-
-    test('sin sesión y getAccessToken lanza → devuelve null', () async {
-      when(
-        () => storage.read(key: AuthRepository.tokenKey),
-      ).thenAnswer((_) async => null);
-
-      final user = await repo.getCurrentUser();
-
-      expect(user, isNull);
-    });
-
-    test(
-      'sin sesión y _fetchMe lanza excepción → devuelve null sin crear sesión ficticia',
-      () async {
-        final jwt = _validJwt('x@y.com');
-        when(
-          () => storage.read(key: AuthRepository.tokenKey),
-        ).thenAnswer((_) async => jwt);
-        when(
-          () => api.getJson(
-            path: any(named: 'path'),
-            headers: any(named: 'headers'),
-          ),
-        ).thenThrow(Exception('unexpected'));
-
-        final user = await repo.getCurrentUser();
-
-        expect(user, isNull);
-      },
-    );
-  });
-
   group('clearSession()', () {
     test('en el teléfono borra solo las llaves de la sesión', () async {
       final jwt = _validJwt('a@b.com');
@@ -1230,29 +1203,6 @@ void main() {
       },
     );
   });
-
-  void stubLogin({
-    Map<String, dynamic> token = const <String, dynamic>{},
-    String email = 'doc@hwb.org',
-  }) {
-    when(
-      () => api.postForm(
-        path: any(named: 'path'),
-        form: any(named: 'form'),
-      ),
-    ).thenAnswer(
-      (_) async => <String, dynamic>{
-        'access_token': _validJwt(email),
-        ...token,
-      },
-    );
-    when(
-      () => api.getJson(
-        path: any(named: 'path'),
-        headers: any(named: 'headers'),
-      ),
-    ).thenAnswer((_) async => _meResponse(email: email));
-  }
 
   void stubStoredRefresh(String refreshJwt) {
     when(
@@ -1511,75 +1461,6 @@ void main() {
     });
   });
 
-  group('datos pendientes de otro usuario', () {
-    test(
-      'pendingForeignRecordsForReview consulta con el id de la sesión',
-      () async {
-        when(
-          () => localDb.getUnsyncedRecords(
-            ownerUserId: any(named: 'ownerUserId'),
-          ),
-        ).thenAnswer((_) async => <LocalPatientEntry>[]);
-
-        expect(await repo.pendingForeignRecordsForReview(), isEmpty);
-        verify(() => localDb.getUnsyncedRecords(ownerUserId: null)).called(1);
-
-        stubLogin();
-        await repo.login(email: 'doc@hwb.org', password: 'x');
-        await repo.pendingForeignRecordsForReview();
-        verify(() => localDb.getUnsyncedRecords(ownerUserId: '42')).called(1);
-      },
-    );
-
-    test(
-      'pendingForeignEmergencyLogsForReview consulta con el id de la sesión',
-      () async {
-        when(
-          () => localDb.pendingEmergencyAccessLogs(
-            ownerUserId: any(named: 'ownerUserId'),
-          ),
-        ).thenAnswer((_) async => <Map<String, Object?>>[]);
-
-        expect(await repo.pendingForeignEmergencyLogsForReview(), isEmpty);
-        verify(
-          () => localDb.pendingEmergencyAccessLogs(ownerUserId: null),
-        ).called(1);
-
-        stubLogin();
-        await repo.login(email: 'doc@hwb.org', password: 'x');
-        await repo.pendingForeignEmergencyLogsForReview();
-        verify(
-          () => localDb.pendingEmergencyAccessLogs(ownerUserId: '42'),
-        ).called(1);
-      },
-    );
-
-    test(
-      'discardForeignPendingData borra la base, la llave y el último usuario',
-      () async {
-        await repo.discardForeignPendingData();
-
-        verify(() => localDb.clearAll()).called(1);
-        verify(() => localDb.destroyEncryptionKey()).called(1);
-        verify(
-          () => storage.delete(key: AuthRepository.lastUserIdKey),
-        ).called(1);
-      },
-    );
-
-    test(
-      'discardForeignPendingData tolera que falle el borrado del usuario',
-      () async {
-        when(
-          () => storage.delete(key: AuthRepository.lastUserIdKey),
-        ).thenThrow(Exception('almacén no disponible'));
-
-        await expectLater(repo.discardForeignPendingData(), completes);
-        verify(() => localDb.destroyEncryptionKey()).called(1);
-      },
-    );
-  });
-
   group('getNfcKeyring()', () {
     test(
       'fuera de la ventana de sesión olvida el anillo y devuelve null',
@@ -1818,13 +1699,16 @@ void main() {
         () => storage.read(key: AuthRepository.tokenKey),
       ).thenAnswer((_) async => _docJwt());
       when(
+        () => storage.read(key: AuthRepository.sessionKey),
+      ).thenAnswer((_) async => null);
+      when(
         () => api.getJson(
           path: any(named: 'path'),
           headers: any(named: 'headers'),
         ),
       ).thenAnswer((_) async => _meResponse());
 
-      await repo.getCurrentUser();
+      await repo.restoreSession();
 
       final Map<String, String> sent =
           verify(
