@@ -34,6 +34,53 @@ void main() {
       ]);
     });
 
+    test('datos del paciente conservados: una línea con los grupos', () {
+      final lines = SyncConflictCode.describe(const <String>[
+        'patient_info_kept:weight',
+        'stale_payload_base_version',
+        'patient_info_kept:muac',
+        'patient_info_kept:address',
+      ], isEs: true);
+
+      expect(lines, <String>[
+        'Esta copia era anterior a cambios hechos en el servidor: se '
+            'conservaron los datos del servidor de peso, circunferencia de '
+            'brazo y dirección. El resto se guardó.',
+        lines[1],
+      ]);
+      expect(lines[1], contains('ya había cambiado en el servidor'));
+    });
+
+    test('datos del paciente conservados en inglés, y un grupo nuevo', () {
+      expect(
+        SyncConflictCode.describe(const <String>[
+          'patient_info_kept:height',
+        ], isEs: false),
+        <String>[
+          "This copy was older than changes made on the server: the server's "
+              'height was kept. The rest was saved.',
+        ],
+      );
+      expect(
+        SyncConflictCode.describe(const <String>[
+          'patient_info_kept:somethingNew',
+        ], isEs: true).single,
+        contains('de otros datos.'),
+      );
+    });
+
+    test('tipo de sangre certificado tiene su propio texto', () {
+      final es = SyncConflictCode.describe(const <String>[
+        'blood_type_certified_not_changed',
+      ], isEs: true);
+      final en = SyncConflictCode.describe(const <String>[
+        'blood_type_certified_not_changed',
+      ], isEs: false);
+
+      expect(es.single, contains('certificado por examen'));
+      expect(en.single, contains('certified by an exam'));
+    });
+
     test('en inglés', () {
       final lines = SyncConflictCode.describe(const <String>[
         'stale_payload_base_version',
