@@ -526,6 +526,9 @@ class AppStrings {
   String get chronic => _get('chronic');
   String get family => _get('family');
   String get recordsLabel => _get('recordsLabel');
+  String get viewAll => _get('viewAll');
+  String get close => _get('close');
+  String moreItems(int n) => _get('moreItems').replaceAll('{n}', '$n');
 
   // ── Consultations View & Detail ─────────────────────────────────────────
   String get consultationsTabTitle => _get('consultationsTabTitle');
@@ -1199,6 +1202,9 @@ class AppStrings {
     'chronic': 'Crónicos',
     'family': 'Familiares',
     'recordsLabel': 'registros',
+    'viewAll': 'Ver todo',
+    'close': 'Cerrar',
+    'moreItems': '+{n} más',
 
     // Consultations & Detail Detail
     'consultationsTabTitle': 'Consultas',
@@ -1863,6 +1869,9 @@ class AppStrings {
     'chronic': 'Chronic',
     'family': 'Family',
     'recordsLabel': 'records',
+    'viewAll': 'View all',
+    'close': 'Close',
+    'moreItems': '+{n} more',
 
     // Consultations & Detail Detail
     'consultationsTabTitle': 'Consultations',

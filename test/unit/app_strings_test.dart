@@ -7635,4 +7635,21 @@ void main() {
       expect(en.discard, 'Discard');
     });
   });
+
+  group('AppStrings - summary read-only keys', () {
+    test('viewAll, close y moreItems resuelven en es y en', () {
+      final es = AppStrings.forTesting('es');
+      final en = AppStrings.forTesting('en');
+
+      expect(es.viewAll, 'Ver todo');
+      expect(en.viewAll, 'View all');
+      expect(es.close, 'Cerrar');
+      expect(en.close, 'Close');
+
+      expect(es.moreItems(2), '+2 más');
+      expect(en.moreItems(2), '+2 more');
+      expect(es.moreItems(2), isNot(contains('{n}')));
+      expect(en.moreItems(2), isNot(contains('{n}')));
+    });
+  });
 }
