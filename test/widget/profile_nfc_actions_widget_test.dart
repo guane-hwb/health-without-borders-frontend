@@ -410,7 +410,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.patient correctly in ES', (
@@ -447,7 +447,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian1 single guardian in ES', (
@@ -484,7 +484,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian1 dual guardian in EN', (
@@ -522,7 +522,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian2 in ES', (tester) async {
@@ -557,7 +557,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
   });
 

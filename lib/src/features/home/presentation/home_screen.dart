@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/i18n/app_strings.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../core/storage/web_storage.dart' as web_storage;
+import '../../../core/sync/sync_engine.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/hwb_logo.dart';
 import '../../../shared/widgets/locale_switcher.dart';
 import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../auth/domain/user_session.dart';
 import '../../auth/presentation/change_password_screen.dart';
-import '../../../core/sync/sync_engine.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -690,6 +691,9 @@ class _SyncCardState extends State<_SyncCard> {
 
   @override
   void dispose() {
+    if (HomeScreen._isWeb) {
+      web_storage.setWebBeforeUnloadWarning(false);
+    }
     if (_engineRef != null) {
       _engineRef!.pendingCount.removeListener(_onPendingChanged);
       _engineRef!.blockedCount.removeListener(_onPendingChanged);
@@ -721,6 +725,9 @@ class _SyncCardState extends State<_SyncCard> {
     } catch (_) {}
 
     if (mounted) {
+      if (HomeScreen._isWeb) {
+        web_storage.setWebBeforeUnloadWarning(pending + blocked > 0);
+      }
       setState(() {
         _pendingCount = pending;
         _blockedCount = blocked;
@@ -750,7 +757,7 @@ class _SyncCardState extends State<_SyncCard> {
     final hasTotalPending = _pendingCount > 0 || _blockedCount > 0;
     final totalBadge = _pendingCount + _blockedCount;
 
-    return Material(
+    final card = Material(
       color: AppColors.white,
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
@@ -857,6 +864,46 @@ class _SyncCardState extends State<_SyncCard> {
           ),
         ),
       ),
+    );
+
+    if (!HomeScreen._isWeb || !hasTotalPending) return card;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3CD),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFFEEBA)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: Color(0xFF856404),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.isEs
+                      ? 'Hay $totalBadge cambio(s) sin enviar: no cierre esta pestaña hasta sincronizar.'
+                      : 'There are $totalBadge unsent change(s): do not close this tab until synced.',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF856404),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        card,
+      ],
     );
   }
 }

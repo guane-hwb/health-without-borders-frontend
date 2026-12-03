@@ -96,6 +96,8 @@ class SyncEngine {
     Duration(minutes: 5),
     Duration(minutes: 15),
     Duration(minutes: 30),
+    Duration(hours: 1),
+    Duration(hours: 6),
   ];
 
   /// Attempts after which a record that keeps failing for a reason of its own
@@ -103,6 +105,8 @@ class SyncEngine {
   /// says nothing about the record never blocks it: not reaching the server,
   /// online or offline, or a status in [transientStatusCodes].
   static const int maxSyncAttemptsBeforeBlocked = 8;
+
+  static const int emergencyLogBatchSize = 50;
 
   /// Statuses that say the server cannot take the request now, not that the
   /// record is wrong. They are retried for good, whatever their `code`.
@@ -441,15 +445,23 @@ class SyncEngine {
         await _announceSaved(entry, record, response, stillPending: false);
         onRecordSynced?.call(entry.patientId, true, null);
         return _SyncOutcome.success;
+      } else if (saved && !fhirOk) {
+        // El servidor ya guardó el registro; solo falta entregar el RDA al
+        // FHIR Store. Nunca se bloquea como 422.
+        await _announceSaved(entry, record, response, stillPending: true);
+        AppLogger.d(
+          'Registro ${entry.patientId} guardado en el servidor; envío FHIR pendiente (${response.fhirStatus}).',
+        );
+        await _localDb.markSyncError(
+          entry.patientId,
+          'fhir_pending',
+          statusCode: 202,
+          revision: entry.revision,
+        );
+        onRecordSynced?.call(entry.patientId, false, response.message);
+        return _SyncOutcome.failure;
       } else {
-        // Only the FHIR delivery failed: the server did save the record, and
-        // the row stays pending so the retry re-sends the bundles.
-        if (saved) {
-          await _announceSaved(entry, record, response, stillPending: true);
-        }
-        final String errorMsg = !fhirOk
-            ? 'Envío FHIR fallido: ${response.fhirStatus}'
-            : 'Sync returned status: ${response.status}';
+        final String errorMsg = 'Sync returned status: ${response.status}';
         AppLogger.e(
           'Fallo en sincronización para ${entry.patientId}: $errorMsg',
         );
@@ -748,20 +760,83 @@ class SyncEngine {
       );
       if (pending.isEmpty) return;
 
-      await _patientRepo.reportEmergencyAccess(pending);
+      for (int i = 0; i < pending.length; i += emergencyLogBatchSize) {
+        final int end = (i + emergencyLogBatchSize)
+            .clamp(0, pending.length)
+            .toInt();
+        final List<Map<String, dynamic>> batch = pending.sublist(i, end);
 
-      final ids = pending
-          .map((r) => (r['id'] as num?)?.toInt())
-          .whereType<int>()
-          .toList();
-      await _localDb.markEmergencyLogsSynced(ids);
-      AppLogger.d('Logs de emergencia sincronizados: ${ids.length}');
+        try {
+          await _patientRepo.reportEmergencyAccess(batch);
+          final ids = batch
+              .map((r) => (r['id'] as num?)?.toInt())
+              .whereType<int>()
+              .toList();
+          await _localDb.markEmergencyLogsSynced(ids);
+          AppLogger.d('Logs de emergencia sincronizados: ${ids.length}');
+        } on ApiException catch (e, stack) {
+          if (e.statusCode == 422) {
+            AppLogger.e(
+              'Lote de logs de emergencia rechazado (422); aislando entradas inválidas.',
+              error: e,
+              stackTrace: stack,
+            );
+            await _syncEmergencyLogsIndividually(batch);
+          } else {
+            AppLogger.e(
+              'Error sincronizando lote de logs de emergencia (${e.statusCode})',
+              error: e,
+              stackTrace: stack,
+            );
+            break;
+          }
+        }
+      }
     } catch (e, stack) {
       AppLogger.e(
         'Error sincronizando logs de acceso de emergencia',
         error: e,
         stackTrace: stack,
       );
+    }
+  }
+
+  Future<void> _syncEmergencyLogsIndividually(
+    List<Map<String, Object?>> batch,
+  ) async {
+    for (final Map<String, Object?> entry in batch) {
+      final int? id = (entry['id'] as num?)?.toInt();
+      try {
+        await _patientRepo.reportEmergencyAccess(<Map<String, Object?>>[entry]);
+        if (id != null) {
+          await _localDb.markEmergencyLogsSynced(<int>[id]);
+        }
+      } on ApiException catch (e, stack) {
+        if (e.statusCode == 422) {
+          AppLogger.e(
+            'Entrada de log de emergencia inválida (422, id=$id); se aísla.',
+            error: e,
+            stackTrace: stack,
+          );
+          if (id != null) {
+            await _localDb.markEmergencyLogsInvalid(<int>[id]);
+          }
+        } else {
+          AppLogger.e(
+            'Error reintentando entrada de log de emergencia (${e.statusCode})',
+            error: e,
+            stackTrace: stack,
+          );
+          break;
+        }
+      } catch (e, stack) {
+        AppLogger.e(
+          'Error de transporte aislando logs de emergencia',
+          error: e,
+          stackTrace: stack,
+        );
+        break;
+      }
     }
   }
 }

@@ -209,6 +209,23 @@ class _LockScreenState extends State<LockScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _loadFailedAttempts();
+  }
+
+  Future<void> _loadFailedAttempts() async {
+    final int attempts = await widget.authRepository.getLockFailures();
+    if (!mounted) return;
+    if (attempts >= _maxAttempts) {
+      widget.showLogin(sessionExpired: true);
+      await widget.authRepository.logout(wipeLocalData: false);
+      return;
+    }
+    setState(() => _failedAttempts = attempts);
+  }
+
   Future<void> _verifyPassword() async {
     final s = AppStrings.of(context);
     final password = _passwordCtrl.text;
@@ -219,14 +236,18 @@ class _LockScreenState extends State<LockScreen> {
       _errorMessage = null;
     });
 
+    final int attempts = await widget.authRepository.incrementLockFailures();
     final valid = await widget.authRepository.verifyLocalLockPassword(password);
 
     if (!mounted) return;
 
     if (valid) {
+      await widget.authRepository.resetLockFailures();
+      if (!mounted) return;
+      _failedAttempts = 0;
       widget.onUnlocked();
     } else {
-      _failedAttempts++;
+      _failedAttempts = attempts;
       if (_failedAttempts >= _maxAttempts) {
         // 5 intentos fallidos -> logout conservando pendientes. El login va
         // primero, aún bajo el bloqueo: el logout lo levanta y lo de debajo

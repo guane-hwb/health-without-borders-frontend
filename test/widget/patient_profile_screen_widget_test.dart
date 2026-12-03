@@ -1034,6 +1034,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
+
+      expect(find.byType(AllergiesManageSheet), findsNothing);
     });
 
     testWidgets('34. Abrir modal de antecedentes y simular botón cerrar', (
@@ -1047,6 +1049,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
+      expect(find.byType(BackgroundManageSheet), findsNothing);
     });
 
     testWidgets(
@@ -1237,8 +1240,11 @@ void main() {
       await _pumpScreen(tester, _record());
       await tester.tap(find.text('EN').first);
       await tester.pumpAndSettle();
+      expect(find.text('Summary'), findsWidgets);
+
       await tester.tap(find.text('ES').first);
       await tester.pumpAndSettle();
+      expect(find.textContaining('Resumen'), findsWidgets);
     });
 
     testWidgets('53. Verificación de pestañas visibles', (tester) async {
@@ -3958,4 +3964,30 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'con currentUser == null no asume rol doctor y oculta acciones de edición y consulta',
+    (tester) async {
+      await _pumpScreen(tester, _record(), hasCurrentUser: false);
+
+      final summary = tester.widget<ProfileTabSummary>(
+        find.byType(ProfileTabSummary),
+      );
+      expect(summary.canEdit, isFalse);
+
+      await tester.tap(find.textContaining('Consultas'));
+      await tester.pumpAndSettle();
+      final consultations = tester.widget<ProfileTabConsultations>(
+        find.byType(ProfileTabConsultations),
+      );
+      expect(consultations.canAdd, isFalse);
+
+      await tester.tap(find.textContaining('Vacunas'));
+      await tester.pumpAndSettle();
+      final vaccines = tester.widget<ProfileTabVaccines>(
+        find.byType(ProfileTabVaccines),
+      );
+      expect(vaccines.canEdit, isFalse);
+    },
+  );
 }

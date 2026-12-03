@@ -1127,12 +1127,14 @@ void main() {
             _buildWidget(draft: draftEs, locale: const Locale('es')),
           );
           await tester.pumpAndSettle();
+          expect(find.byType(ProfileTabSummary), findsOneWidget);
 
           final draftEn = _baseRecord(genderIdentity: code);
           await tester.pumpWidget(
             _buildWidget(draft: draftEn, locale: const Locale('en')),
           );
           await tester.pumpAndSettle();
+          expect(find.byType(ProfileTabSummary), findsOneWidget);
         }
       },
     );

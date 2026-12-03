@@ -84,6 +84,81 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
   String _formatDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  static bool _isMinor(DateTime dob) {
+    final now = DateTime.now();
+    int age = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age < 18;
+  }
+
+  Future<String?> _askMinorAccessReason() async {
+    final bool isEs = AppStrings.of(context).isEs;
+    String selected = 'lost_wristband';
+    final options = <(String, String)>[
+      (
+        'lost_wristband',
+        isEs ? 'Pulsera perdida o dañada' : 'Lost or damaged wristband',
+      ),
+      ('guardian_absent', isEs ? 'Cuidador ausente' : 'Guardian absent'),
+      ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
+    ];
+
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            isEs ? 'Acceso excepcional a menor' : 'Exceptional access to minor',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isEs
+                    ? 'Está buscando la historia clínica de un menor sin su tarjeta de cuidador. Seleccione el motivo para registrarlo en la auditoría:'
+                    : 'You are searching a minor\'s medical record without the guardian card. Select a reason to log for audit:',
+              ),
+              const SizedBox(height: 12),
+              RadioGroup<String>(
+                groupValue: selected,
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selected = v);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (code, label) in options)
+                      RadioListTile<String>(
+                        value: code,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(label, style: const TextStyle(fontSize: 13)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: Text(isEs ? 'Cancelar' : 'Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(selected),
+              child: Text(isEs ? 'Continuar' : 'Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _search() async {
     if (_docCtrl.text.trim().isEmpty ||
         _dob == null ||
@@ -92,6 +167,13 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
       setState(() => _error = 'searchFieldsRequired');
       return;
     }
+
+    String? accessReason;
+    if (_isMinor(_dob!)) {
+      accessReason = await _askMinorAccessReason();
+      if (accessReason == null || !mounted) return;
+    }
+
     setState(() {
       _searching = true;
       _error = null;
@@ -107,6 +189,7 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
         firstName: _fnCtrl.text.trim(),
         lastName: _lnCtrl.text.trim(),
         guardianName: _gnCtrl.text.trim().isEmpty ? null : _gnCtrl.text.trim(),
+        accessReason: accessReason,
       );
       if (!mounted) return;
       await Navigator.of(context).push(

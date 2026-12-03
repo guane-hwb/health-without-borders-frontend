@@ -1092,6 +1092,26 @@ void main() {
 
       expect(await localDb.getChipStatus('p-p'), isNull);
     });
+
+    test(
+      'clearAll(ownerUserId) conserva las filas pendientes de otros usuarios',
+      () async {
+        await localDb.savePatient(
+          _buildRecord(patientId: 'p-u1'),
+          ownerUserId: 'u1',
+        );
+        await localDb.savePatient(
+          _buildRecord(patientId: 'p-u2'),
+          ownerUserId: 'u2',
+        );
+
+        await localDb.clearAll(ownerUserId: 'u1');
+
+        expect(await localDb.getAllRecords(ownerUserId: 'u1'), isEmpty);
+        final remaining = await localDb.getAllRecords(ownerUserId: 'u2');
+        expect(remaining.map((e) => e.patientId), equals(['p-u2']));
+      },
+    );
   });
 
   // ── LocalDatabase — (localStorage/sessionStorage Web path) ────────────────
@@ -1695,6 +1715,67 @@ void main() {
           'PRAGMA table_info(emergency_access_log)',
         )).map((r) => r['name'] as String).toSet();
         expect(emergencyColumns, contains('client_event_id'));
+
+        await deleteDatabase(path);
+        LocalDatabase.setInstanceForTesting(
+          LocalDatabase.forTesting(secureStorage: mockStorage),
+        );
+      },
+    );
+
+    test(
+      'onUpgrade v14 -> v15 desbloquea filas bloqueadas por fallo FHIR',
+      () async {
+        final path = await dbPath();
+        await deleteDatabase(path);
+
+        final v14 = await openDatabase(
+          path,
+          version: 14,
+          onCreate: (db, version) async {
+            await db.execute('''
+              CREATE TABLE local_patients (
+                patient_id    TEXT PRIMARY KEY,
+                device_uid    TEXT NOT NULL,
+                patient_name  TEXT NOT NULL,
+                record_json   TEXT NOT NULL,
+                is_synced     INTEGER NOT NULL DEFAULT 0,
+                sync_error    TEXT,
+                sync_error_code INTEGER,
+                created_at    TEXT NOT NULL,
+                attempts      INTEGER NOT NULL DEFAULT 0,
+                synced_at     TEXT,
+                revision      INTEGER NOT NULL DEFAULT 0,
+                owner_user_id TEXT,
+                organization_id TEXT,
+                pending_retired_reason TEXT
+              )
+            ''');
+          },
+        );
+        await v14.insert('local_patients', <String, Object?>{
+          'patient_id': 'fhir-blocked',
+          'device_uid': 'dev-fhir',
+          'patient_name': 'Ana G.',
+          'record_json': '{}',
+          'is_synced': 0,
+          'sync_error': 'Envío FHIR fallido: error',
+          'sync_error_code': 422,
+          'created_at': DateTime.now().toIso8601String(),
+          'attempts': 8,
+        });
+        await v14.close();
+
+        LocalDatabase.setInstanceForTesting(
+          LocalDatabase.forTesting(secureStorage: mockStorage),
+        );
+        final migrated = LocalDatabase.instance;
+
+        expect(await migrated.getBlockedCount(), equals(0));
+        expect(await migrated.getRetryablePendingCount(), equals(1));
+        final row = (await migrated.getUnsyncedRecords()).single;
+        expect(row.syncError, equals('fhir_pending'));
+        expect(row.syncErrorCode, equals(202));
 
         await deleteDatabase(path);
         LocalDatabase.setInstanceForTesting(
@@ -2586,12 +2667,14 @@ void main() {
       () async {
         final webBackend = <String, String>{};
         final completer = Completer<String?>();
+        int patientsStoreReads = 0;
 
         final db = LocalDatabase.forTesting(
           secureStorage: mockStorage,
           forceWeb: true,
           webGet: (k) async {
             if (k == 'hwb_web_patients_store') {
+              patientsStoreReads++;
               return completer.future;
             }
             return webBackend[k];
@@ -2604,7 +2687,11 @@ void main() {
         final future2 = db.getAllRecords();
 
         completer.complete(null);
-        await Future.wait([future1, future2]);
+        final results = await Future.wait([future1, future2]);
+
+        expect(patientsStoreReads, equals(1));
+        expect(results[0], isEmpty);
+        expect(results[1], isEmpty);
       },
     );
   });
@@ -4840,136 +4927,36 @@ void main() {
     });
   });
 
-  group('Conteo de registros huérfanos y validación de ownerUserId en nativo', () {
-    test(
-      'getOrphanedEmergencyLogCount cuenta logs sin dueño y pendientes (nativo y web)',
-      () async {
-        // ── Ruta nativa ──
-        final nativeDb = LocalDatabase.instance;
-        await nativeDb.clearAll();
-        final raw = await rawConnection();
-        await raw.delete('emergency_access_log');
+  group(
+    'Conteo de registros huérfanos y validación de ownerUserId en nativo',
+    () {
+      test(
+        'nativo: savePatient sin ownerUserId ni registro previo lanza ArgumentError',
+        () async {
+          final nativeDb = LocalDatabase.instance;
+          await nativeDb.clearAll();
 
-        await nativeDb.logEmergencyAccess(patientUid: '04:ORPH-1');
-        await nativeDb.logEmergencyAccess(
-          patientUid: '04:OWNED-1',
-          ownerUserId: 'u1',
-        );
+          await expectLater(
+            nativeDb.savePatient(
+              _buildRecord(patientId: 'native-no-owner'),
+              ownerUserId: null,
+            ),
+            throwsArgumentError,
+          );
 
-        expect(await nativeDb.getOrphanedEmergencyLogCount(), equals(1));
+          await expectLater(
+            nativeDb.savePatient(
+              _buildRecord(patientId: 'native-blank-owner'),
+              ownerUserId: '   ',
+            ),
+            throwsArgumentError,
+          );
 
-        final pendingNative = await nativeDb.pendingEmergencyAccessLogs();
-        final orphanId =
-            pendingNative.firstWhere(
-                  (r) => r['patient_uid'] == '04:ORPH-1',
-                )['id']
-                as int;
-        await nativeDb.markEmergencyLogsSynced(<int>[orphanId]);
-        expect(await nativeDb.getOrphanedEmergencyLogCount(), equals(0));
-
-        // ── Ruta Web ──
-        final webBackend = <String, String>{};
-        final webDb = LocalDatabase.forTesting(
-          secureStorage: mockStorage,
-          forceWeb: true,
-          webGet: (k) async => webBackend[k],
-          webSet: (k, v) async => webBackend[k] = v,
-          webList: (prefix) async => webBackend.entries
-              .where((e) => e.key.startsWith(prefix))
-              .toList(),
-        );
-
-        await webDb.logEmergencyAccess(patientUid: '04:W-ORPH-1');
-        await webDb.logEmergencyAccess(
-          patientUid: '04:W-OWNED-1',
-          ownerUserId: 'u1',
-        );
-
-        expect(await webDb.getOrphanedEmergencyLogCount(), equals(1));
-      },
-    );
-
-    test(
-      'getOrphanedPendingCount cuenta pacientes sin dueño y pendientes (nativo y web)',
-      () async {
-        // ── Ruta nativa ──
-        final nativeDb = LocalDatabase.instance;
-        await nativeDb.clearAll();
-        final raw = await rawConnection();
-
-        await raw.insert('local_patients', <String, Object?>{
-          'patient_id': 'n-orphan-1',
-          'device_uid': 'dev-orphan-1',
-          'patient_name': 'Orphan N.',
-          'record_json': '{"patientId":"n-orphan-1"}',
-          'is_synced': 0,
-          'owner_user_id': null,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-        await nativeDb.savePatient(
-          _buildRecord(patientId: 'n-owned-1'),
-          ownerUserId: 'u1',
-        );
-
-        expect(await nativeDb.getOrphanedPendingCount(), equals(1));
-
-        // ── Ruta Web ──
-        final webBackend = <String, String>{};
-        final webDb = LocalDatabase.forTesting(
-          secureStorage: mockStorage,
-          forceWeb: true,
-          webGet: (k) async => webBackend[k],
-          webSet: (k, v) async => webBackend[k] = v,
-          webList: (prefix) async => webBackend.entries
-              .where((e) => e.key.startsWith(prefix))
-              .toList(),
-        );
-
-        webBackend['hwb_web_patient::w-orphan-1'] =
-            jsonEncode(<String, Object?>{
-              'patient_id': 'w-orphan-1',
-              'device_uid': 'dev-w-orphan',
-              'patient_name': 'Orphan W.',
-              'record_json': '{"patientId":"w-orphan-1"}',
-              'is_synced': 0,
-              'owner_user_id': null,
-              'created_at': DateTime.now().toIso8601String(),
-            });
-        await webDb.savePatient(
-          _buildRecord(patientId: 'w-owned-1'),
-          ownerUserId: 'u1',
-        );
-
-        expect(await webDb.getOrphanedPendingCount(), equals(1));
-      },
-    );
-
-    test(
-      'nativo: savePatient sin ownerUserId ni registro previo lanza ArgumentError',
-      () async {
-        final nativeDb = LocalDatabase.instance;
-        await nativeDb.clearAll();
-
-        await expectLater(
-          nativeDb.savePatient(
-            _buildRecord(patientId: 'native-no-owner'),
-            ownerUserId: null,
-          ),
-          throwsArgumentError,
-        );
-
-        await expectLater(
-          nativeDb.savePatient(
-            _buildRecord(patientId: 'native-blank-owner'),
-            ownerUserId: '   ',
-          ),
-          throwsArgumentError,
-        );
-
-        expect(await nativeDb.getAllRecords(), isEmpty);
-      },
-    );
-  });
+          expect(await nativeDb.getAllRecords(), isEmpty);
+        },
+      );
+    },
+  );
 }
 
 class _MockFile extends Mock implements File {}

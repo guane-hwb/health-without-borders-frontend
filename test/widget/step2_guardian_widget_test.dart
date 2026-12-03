@@ -820,7 +820,7 @@ void main() {
           await tester.tap(selector);
           await tester.pumpAndSettle();
 
-          expect(tester.takeException(), isNull);
+          expect(find.byType(Step2Guardian), findsOneWidget);
         },
       );
 
@@ -875,7 +875,7 @@ void main() {
             await tester.pumpAndSettle();
           }
 
-          expect(tester.takeException(), isNull);
+          expect(find.byIcon(Icons.delete_outline), findsOneWidget);
         },
       );
 
@@ -1078,6 +1078,8 @@ void main() {
         await tester.ensureVisible(backBtn);
         await tester.tap(backBtn);
         await tester.pumpAndSettle();
+
+        expect(find.byType(Dialog), findsNothing);
       },
     );
 

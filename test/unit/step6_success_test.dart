@@ -634,7 +634,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(const MaterialApp(home: SizedBox()));
-      expect(tester.takeException(), isNull);
+      expect(find.byType(Step4Background), findsNothing);
     });
   });
 

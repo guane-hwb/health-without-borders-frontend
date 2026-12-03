@@ -2056,6 +2056,52 @@ void main() {
       );
       expect(find.text('Copiar datos'), findsNothing);
     });
+
+    testWidgets('el motivo de descarte no admite más de 40 caracteres', (
+      tester,
+    ) async {
+      final clinicalEntry = makeClinicalEntry();
+      when(
+        () => db.logEmergencyAccess(
+          patientUid: any(named: 'patientUid'),
+          patientName: any(named: 'patientName'),
+          userId: any(named: 'userId'),
+          ownerUserId: any(named: 'ownerUserId'),
+          organizationId: any(named: 'organizationId'),
+          reason: any(named: 'reason'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => db.deleteRecord(clinicalEntry.patientId),
+      ).thenAnswer((_) async {});
+
+      await openDeleteDialog(tester, clinicalEntry);
+
+      const longReason =
+          'Registro duplicado por error, la niña ya estaba registrada en otra brigada';
+      await tester.enterText(find.byType(TextField), longReason);
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      final capturedReason =
+          verify(
+                () => db.logEmergencyAccess(
+                  patientUid: clinicalEntry.deviceUid,
+                  patientName: clinicalEntry.patientName,
+                  userId: any(named: 'userId'),
+                  ownerUserId: any(named: 'ownerUserId'),
+                  organizationId: any(named: 'organizationId'),
+                  reason: captureAny(named: 'reason'),
+                ),
+              ).captured.single
+              as String;
+
+      expect(capturedReason.length, lessThanOrEqualTo(64));
+      expect(
+        capturedReason,
+        'discard_clinical_data: ${longReason.substring(0, 40)}',
+      );
+    });
   });
 
   group(

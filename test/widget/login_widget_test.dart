@@ -54,6 +54,7 @@ class FakeAuthRepository implements AuthRepository {
   bool loginCalled = false;
   String? loginEmail;
   String? loginPassword;
+  bool? loginRememberSession;
   UserSession? _session;
 
   Future<UserSession> Function({
@@ -77,6 +78,7 @@ class FakeAuthRepository implements AuthRepository {
     loginCalled = true;
     loginEmail = email;
     loginPassword = password;
+    loginRememberSession = rememberSession;
     if (loginHandler != null) {
       _session = await loginHandler!(email: email, password: password);
       return _session!;
@@ -93,9 +95,6 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   ValueListenable<String?> get accountInactiveCode => inactiveCode;
-
-  @override
-  Future<UserSession?> getCurrentUser() async => _session;
 
   @override
   Future<String> getAccessToken({bool forceRefresh = false}) async => '';
@@ -745,18 +744,20 @@ void main() {
       LoginScreen.debugIsWebOverride = null;
     });
 
-    testWidgets('inicia en false (desmarcado por seguridad)', (tester) async {
+    testWidgets('inicia en true (marcado por defecto para trabajo sin red)', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildSubject());
       final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
-      expect(checkbox.value, isFalse);
+      expect(checkbox.value, isTrue);
     });
 
-    testWidgets('al tocarlo cambia a true', (tester) async {
+    testWidgets('al tocarlo cambia a false', (tester) async {
       await tester.pumpWidget(buildSubject());
       await tester.tap(find.byType(Checkbox));
       await tester.pump();
       final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
-      expect(checkbox.value, isTrue);
+      expect(checkbox.value, isFalse);
     });
 
     testWidgets(
@@ -772,6 +773,22 @@ void main() {
         );
       },
     );
+
+    testWidgets('el login en móvil persiste la sesión por defecto', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject());
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'usuario@test.com',
+      );
+      await tester.enterText(find.byType(TextFormField).last, 'password123');
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      expect(mockAuthRepo.loginCalled, isTrue);
+      expect(mockAuthRepo.loginRememberSession, isTrue);
+    });
   });
 
   group('LoginScreen — Uncovered Branches & Keyboard Submissions', () {
@@ -785,7 +802,13 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.next);
       await tester.pump();
 
-      expect(tester.takeException(), isNull);
+      final passwordEditable = tester.widget<EditableText>(
+        find.descendant(
+          of: find.byType(TextFormField).last,
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(passwordEditable.focusNode.hasFocus, isTrue);
     });
 
     testWidgets('onSubmitted en contraseña ejecuta el método de login', (
@@ -874,7 +897,7 @@ void main() {
         await tester.pump();
 
         final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
-        expect(checkbox.value, isTrue);
+        expect(checkbox.value, isFalse);
         LoginScreen.debugIsWebOverride = null;
       },
     );

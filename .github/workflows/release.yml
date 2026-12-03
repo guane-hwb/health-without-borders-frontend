@@ -79,11 +79,6 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Create env files
-        run: |
-          printf 'API_BASE_URL=%s\n' "$API_BASE_URL" > .env
-          cp .env .env.production
-
       - name: Analyze
         run: flutter analyze --fatal-infos --fatal-warnings
 
@@ -148,20 +143,30 @@ jobs:
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
             --obfuscate --split-debug-info=build/debug-symbols \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
           flutter build apk --release \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
             --obfuscate --split-debug-info=build/debug-symbols \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
       - name: Build Web Release
         run: |
           flutter build web --release \
             --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
-            --dart-define=ENV_FILE=.env.production
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Harden Web CSP for release
+        run: |
+          API_ORIGIN="$(echo "$API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
+          sed -i "s#'unsafe-inline' https://www\.gstatic\.com#https://www.gstatic.com#g" build/web/index.html
+          sed -i "s#http://localhost:\* ws://localhost:\* https:;#${API_ORIGIN};#g" build/web/index.html
+          if grep -qE "'unsafe-eval'|http://localhost|ws://localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
+            echo "::error::La CSP de build/web/index.html no quedó endurecida."
+            exit 1
+          fi
 
       - name: Package artifacts
         run: |
@@ -199,9 +204,7 @@ jobs:
   # ── iOS (opcional: se activa con la variable de repositorio IOS_RELEASE_ENABLED=true) ──
   build-ios:
     name: Build iOS (IPA)
-    # NOTA: Se comenta temporalmente el 'if' para que compile en pruebas sin requerir la variable.
-    # Cuando tengan la cuenta oficial de Apple Developer, vuelvan a activar esta condicion:
-    # if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
+    if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
     needs: [prepare, verify]
     runs-on: macos-15
     env:
@@ -223,11 +226,6 @@ jobs:
 
       - name: Install Dependencies
         run: flutter pub get
-
-      - name: Setup Release Environment
-        run: |
-          printf 'API_BASE_URL=%s\n' "$API_BASE_URL" > .env
-          cp .env .env.production
 
       # ==============================================================================
       # FIRMA OFICIAL APP STORE / TESTFLIGHT
@@ -317,44 +315,62 @@ jobs:
 
       # ==============================================================================
       # COMPILACION SIN FIRMA ACTIVA (MODO PRUEBAS / SIDELOADLY)
-      # (ELIMINAR ESTOS 2 PASOS CUANDO SE ACTIVE LA SECCION DE ARRIBA PARA APP STORE)
+      # (ELIMINAR ESTOS PASOS CUANDO SE ACTIVE LA SECCION DE ARRIBA PARA APP STORE)
       # ==============================================================================
-      - name: Build iOS App without codesign
+      - name: Build iOS Archive without codesign (obfuscated)
         run: |
           mkdir -p build/debug-symbols-ios
-          flutter precache --ios
-          cd ios
-          pod install
-          cd ..
-          flutter build bundle \
+          flutter build ipa --release --no-codesign \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
             --dart-define=HWB_APP_VERSION="$BUILD_NAME+$BUILD_NUMBER" \
-            --dart-define=ENV_FILE=.env.production
-          cd ios
-          xcodebuild build \
-            -workspace Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            EXPANDED_CODE_SIGN_IDENTITY=""
+            --obfuscate --split-debug-info=build/debug-symbols-ios \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+
+      - name: Verify iOS version, dart-defines and debug symbols
+        run: |
+          if ! grep -q '^DART_DEFINES=.\+' ios/Flutter/Generated.xcconfig; then
+            echo "::error::DART_DEFINES no se escribió en ios/Flutter/Generated.xcconfig."
+            exit 1
+          fi
+
+          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::No se encontró $APP_PATH."
+            exit 1
+          fi
+
+          ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")"
+          if [ "$ACTUAL_VERSION" != "$BUILD_NAME" ]; then
+            echo "::error::CFBundleShortVersionString='$ACTUAL_VERSION', se esperaba '$BUILD_NAME'."
+            exit 1
+          fi
+
+          if [ -z "$(ls -A build/debug-symbols-ios)" ]; then
+            echo "::error::build/debug-symbols-ios está vacío."
+            exit 1
+          fi
+
+          if /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity' "$APP_PATH/Info.plist" 2>/dev/null | grep -q 'NSExceptionAllowsInsecureHTTPLoads'; then
+            echo "::error::Info.plist de Release contiene NSExceptionAllowsInsecureHTTPLoads."
+            exit 1
+          fi
+
+          echo "OK: iOS $ACTUAL_VERSION con DART_DEFINES y símbolos de depuración."
 
       - name: Package unsigned IPA
         run: |
           mkdir -p dist
-          APP_PATH=$(find ios/build -name "Runner.app" -type d | head -n 1)
+          APP_PATH="build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app"
           mkdir -p Payload
           cp -r "$APP_PATH" Payload/
-          zip -qr "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}.ipa" Payload
+          zip -qr "dist/hwb-${BUILD_NAME}+${BUILD_NUMBER}-unsigned.ipa" Payload
           rm -rf Payload
           tar -czf "debug-symbols-ios-${BUILD_NAME}+${BUILD_NUMBER}.tar.gz" -C build debug-symbols-ios
 
-      - name: Upload release files
+      - name: Upload unsigned IPA artifact (testing only)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: dist-ios
+          name: unsigned-ios-ipa
           path: dist/*
           if-no-files-found: error
 
