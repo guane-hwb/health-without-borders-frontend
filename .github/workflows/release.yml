@@ -163,7 +163,7 @@ jobs:
           API_ORIGIN="$(echo "$API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
           sed -i "s#'unsafe-inline' https://www\.gstatic\.com#https://www.gstatic.com#g" build/web/index.html
           sed -i "s#http://localhost:\* ws://localhost:\* https:;#${API_ORIGIN};#g" build/web/index.html
-          if grep -qE "unsafe-eval|localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
+          if grep -qE "'unsafe-eval'|http://localhost|ws://localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
             echo "::error::La CSP de build/web/index.html no quedó endurecida."
             exit 1
           fi

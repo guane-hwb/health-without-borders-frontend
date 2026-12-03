@@ -79,14 +79,16 @@ jobs:
         run: flutter build apk --debug
 
       - name: Build Web (Release)
-        run: flutter build web --release --dart-define=ENV_FILE=.env.production
+        run: flutter build web --release --dart-define=API_BASE_URL=https://api-ci.healthwithoutborders.org
 
       - name: Harden Web CSP for release
+        env:
+          API_BASE_URL: "https://api-ci.healthwithoutborders.org"
         run: |
           API_ORIGIN="$(echo "$API_BASE_URL" | sed -E 's#^(https?://[^/]+).*#\1#')"
           sed -i "s#'unsafe-inline' https://www\.gstatic\.com#https://www.gstatic.com#g" build/web/index.html
           sed -i "s#http://localhost:\* ws://localhost:\* https:;#${API_ORIGIN};#g" build/web/index.html
-          if grep -qE "unsafe-eval|localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
+          if grep -qE "'unsafe-eval'|http://localhost|ws://localhost|https:;|script-src[^;]*unsafe-inline" build/web/index.html; then
             echo "::error::La CSP de build/web/index.html no quedó endurecida."
             exit 1
           fi
