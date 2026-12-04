@@ -125,11 +125,16 @@ class Step3PatientData extends StatefulWidget {
     required this.onBack,
     required this.onContinue,
     this.unsavedInput,
+    this.readDevice,
   });
 
   final RegisterDraft draft;
   final VoidCallback onBack;
   final VoidCallback onContinue;
+
+  /// Reads the patient device's UID. Returns null when the device was refused
+  /// (the caller has said why). Defaults to reading the UID only.
+  final Future<String?> Function()? readDevice;
 
   /// Answers, while this step is on screen, whether it has unsaved input.
   final UnsavedInputProbe? unsavedInput;
@@ -320,13 +325,15 @@ class _Step3State extends State<Step3PatientData> {
     final s = AppStrings.of(context);
     setState(() => _scanningUid = true);
     try {
-      final uid = await NfcService.readDeviceUid();
+      final uid = await (widget.readDevice ?? NfcService.readDeviceUid)();
       if (mounted) {
         setState(() {
-          _patientUid.text = uid;
-          widget.draft.deviceUid = uid;
+          if (uid != null) {
+            _patientUid.text = uid;
+            widget.draft.deviceUid = uid;
+            _fieldErrors.remove(_PatientField.uid);
+          }
           _scanningUid = false;
-          _fieldErrors.remove(_PatientField.uid);
         });
       }
     } on NfcNotAvailableException {

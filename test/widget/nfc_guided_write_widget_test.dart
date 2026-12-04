@@ -411,6 +411,48 @@ void main() {
       );
     }
 
+    for (final (String label, NfcDeviceInUseException error, String es) in [
+      (
+        'el dispositivo del paciente de otro',
+        NfcDeviceInUseException(patientDevice: true),
+        'Este dispositivo ya es el dispositivo de otro paciente. Use uno en '
+            'blanco.',
+      ),
+      (
+        'datos que ninguna llave abre',
+        NfcDeviceInUseException(patientDevice: true, unreadable: true),
+        'Este dispositivo tiene datos que este teléfono no puede leer: '
+            'puede ser de otro paciente. Use uno en blanco.',
+      ),
+    ]) {
+      testWidgets('NfcDeviceInUseException: $label', (tester) async {
+        await tester.pumpWidget(
+          _Harness(
+            key: GlobalKey<_HarnessState>(),
+            locale: 'es',
+            write: () async => throw error,
+          ),
+        );
+        await _openSheet(tester);
+        await tester.tap(find.text('Empezar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text(es), findsOneWidget);
+      });
+    }
+
+    test('deviceInUseMessage en inglés', () {
+      expect(
+        deviceInUseMessage(isEs: false, patientDevice: true),
+        "This device is already another patient's device. Use a blank one.",
+      );
+      expect(
+        deviceInUseMessage(isEs: false, patientDevice: false, unreadable: true),
+        contains('cannot read'),
+      );
+    });
+
     testWidgets(
       'Error NfcPayloadTooLargeException muestra el detalle de bytes en es y en',
       (tester) async {

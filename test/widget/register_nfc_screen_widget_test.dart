@@ -407,7 +407,97 @@ void main() {
 
       expect(await readFromStep2(tester), '04:EE:FF');
     });
+
+    testWidgets('rechaza un dispositivo con datos que no se pueden leer', (
+      tester,
+    ) async {
+      when(() => auth.getNfcKeyring()).thenAnswer(
+        (_) async => NfcKeyring.single(List.filled(32, 'ab').join()),
+      );
+      RegisterNfcScreen.overrideReadHwbChip = () async =>
+          const HwbChipReadResult(
+            uid: '04:CC:DD',
+            kind: HwbChipKind.unreadable,
+          );
+
+      expect(await readFromStep2(tester), isNull);
+      expect(
+        find.text(
+          'Este dispositivo tiene datos que este teléfono no puede leer: '
+          'puede ser de otro paciente. Use uno en blanco.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
+
+  group(
+    'RegisterNfcScreen — el dispositivo del paciente debe estar en blanco',
+    () {
+      tearDown(() {
+        RegisterNfcScreen.overrideReadHwbChip = null;
+        NfcService.overrideReadDeviceUid = null;
+      });
+
+      Future<String?> readFromStep3(WidgetTester tester) async {
+        await pumpScreen(tester);
+        final step3 = tester.widget<Step3PatientData>(
+          find.byType(Step3PatientData),
+        );
+        String? uid;
+        await tester.runAsync(() async => uid = await step3.readDevice!());
+        await tester.pump();
+        return uid;
+      }
+
+      void withKey() => when(() => auth.getNfcKeyring()).thenAnswer(
+        (_) async => NfcKeyring.single(List.filled(32, 'ab').join()),
+      );
+
+      testWidgets('acepta un dispositivo en blanco', (tester) async {
+        withKey();
+        RegisterNfcScreen.overrideReadHwbChip = () async =>
+            const HwbChipReadResult(uid: '04:AA:BB', kind: HwbChipKind.none);
+
+        expect(await readFromStep3(tester), '04:AA:BB');
+      });
+
+      for (final (HwbChipKind kind, String message) in [
+        (
+          HwbChipKind.triage,
+          'Este dispositivo ya es el dispositivo de otro paciente. Use uno en '
+              'blanco.',
+        ),
+        (
+          HwbChipKind.guardian,
+          'Este dispositivo ya pertenece a otro paciente. Cada menor necesita '
+              'su propio dispositivo del cuidador: use uno en blanco.',
+        ),
+        (
+          HwbChipKind.unreadable,
+          'Este dispositivo tiene datos que este teléfono no puede leer: '
+              'puede ser de otro paciente. Use uno en blanco.',
+        ),
+      ]) {
+        testWidgets('rechaza un dispositivo que no está en blanco ($kind)', (
+          tester,
+        ) async {
+          withKey();
+          RegisterNfcScreen.overrideReadHwbChip = () async =>
+              HwbChipReadResult(uid: '04:CC:DD', kind: kind);
+
+          expect(await readFromStep3(tester), isNull);
+          expect(find.text(message), findsOneWidget);
+        });
+      }
+
+      testWidgets('sin llave NFC solo lee el UID', (tester) async {
+        NfcService.overrideReadDeviceUid = () async => '04:EE:FF';
+
+        expect(await readFromStep3(tester), '04:EE:FF');
+      });
+    },
+  );
 
   group('RegisterNfcScreen — _isMinor', () {
     testWidgets(

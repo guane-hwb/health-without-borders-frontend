@@ -5,6 +5,35 @@ import '../../../core/nfc/nfc_payload_service.dart';
 import '../../../core/nfc/nfc_session_manager.dart';
 import '../../../design/tokens/app_colors.dart';
 
+/// Why a device cannot be taken as this patient's: it holds HWB data no key
+/// in the ring can open ([unreadable]), another minor's guardian copy
+/// ([patientDevice] false), or another patient's triage ([patientDevice]
+/// true).
+String deviceInUseMessage({
+  required bool isEs,
+  required bool patientDevice,
+  bool unreadable = false,
+}) {
+  if (unreadable) {
+    return isEs
+        ? 'Este dispositivo tiene datos que este teléfono no puede leer: '
+              'puede ser de otro paciente. Use uno en blanco.'
+        : 'This device holds data this phone cannot read: it may belong to '
+              'another patient. Use a blank one.';
+  }
+  if (patientDevice) {
+    return isEs
+        ? 'Este dispositivo ya es el dispositivo de otro paciente. Use uno en '
+              'blanco.'
+        : "This device is already another patient's device. Use a blank one.";
+  }
+  return isEs
+      ? 'Este dispositivo ya pertenece a otro paciente. Cada menor necesita '
+            'su propio dispositivo del cuidador: use uno en blanco.'
+      : 'This device already belongs to another patient. Each minor needs '
+            'their own guardian device: use a blank one.';
+}
+
 /// The write operation for a single chip. Should throw
 /// [NfcUidMismatchException] on a wrong-device tap, or any other exception on
 /// failure.
@@ -127,6 +156,7 @@ class _NfcGuidedWriteSheetState extends State<_NfcGuidedWriteSheet>
   _Step _step = _Step.prompt;
   _Failure _failure = _Failure.generic;
   NfcPayloadTooLargeException? _tooLarge;
+  NfcDeviceInUseException? _inUse;
 
   @override
   void initState() {
@@ -151,12 +181,17 @@ class _NfcGuidedWriteSheetState extends State<_NfcGuidedWriteSheet>
   /// worse than a slow one.
   void _cancel() => NfcSessionManager.instance.cancelPending();
 
-  void _fail(_Failure failure, {NfcPayloadTooLargeException? tooLarge}) {
+  void _fail(
+    _Failure failure, {
+    NfcPayloadTooLargeException? tooLarge,
+    NfcDeviceInUseException? inUse,
+  }) {
     if (!mounted) return;
     setState(() {
       _step = _Step.error;
       _failure = failure;
       _tooLarge = tooLarge;
+      _inUse = inUse;
     });
   }
 
@@ -183,8 +218,8 @@ class _NfcGuidedWriteSheetState extends State<_NfcGuidedWriteSheet>
       _fail(_Failure.tooLarge, tooLarge: e);
     } on NfcDisabledException {
       _fail(_Failure.nfcOff);
-    } on NfcDeviceInUseException {
-      _fail(_Failure.inUse);
+    } on NfcDeviceInUseException catch (e) {
+      _fail(_Failure.inUse, inUse: e);
     } catch (_) {
       _fail(_Failure.generic);
     }
@@ -388,12 +423,11 @@ class _NfcGuidedWriteSheetState extends State<_NfcGuidedWriteSheet>
             ? 'El NFC está apagado. Actívelo en los ajustes del teléfono.'
             : 'NFC is turned off. Enable it in system settings.';
       case _Failure.inUse:
-        return isEs
-            ? 'Este dispositivo ya pertenece a otro paciente. Cada menor '
-                  'necesita su propio dispositivo del cuidador: use uno en '
-                  'blanco.'
-            : 'This device already belongs to another patient. Each minor '
-                  'needs their own guardian device: use a blank one.';
+        return deviceInUseMessage(
+          isEs: isEs,
+          patientDevice: _inUse?.patientDevice ?? false,
+          unreadable: _inUse?.unreadable ?? false,
+        );
       case _Failure.generic:
         if (widget.readMode) {
           return isEs ? 'No se pudo leer' : 'Could not read';
