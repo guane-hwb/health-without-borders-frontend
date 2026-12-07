@@ -100,7 +100,9 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
     final options = <(String, String)>[
       (
         'lost_wristband',
-        isEs ? 'Pulsera perdida o dañada' : 'Lost or damaged wristband',
+        isEs
+            ? 'Dispositivo NFC perdido o dañado'
+            : 'NFC device lost or damaged',
       ),
       ('guardian_absent', isEs ? 'Cuidador ausente' : 'Guardian absent'),
       ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
@@ -119,8 +121,8 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
             children: [
               Text(
                 isEs
-                    ? 'Está buscando la historia clínica de un menor sin su tarjeta de cuidador. Seleccione el motivo para registrarlo en la auditoría:'
-                    : 'You are searching a minor\'s medical record without the guardian card. Select a reason to log for audit:',
+                    ? 'Está buscando la historia clínica de un menor sin su dispositivo del cuidador. Seleccione el motivo para registrarlo en la auditoría:'
+                    : 'You are searching a minor\'s medical record without their guardian device. Select a reason to log for audit:',
               ),
               const SizedBox(height: 12),
               RadioGroup<String>(

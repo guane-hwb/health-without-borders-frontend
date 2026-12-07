@@ -684,6 +684,48 @@ void main() {
     );
 
     testWidgets(
+      'El motivo del UID a mano dice «dispositivo», nunca «tarjeta», y '
+      'conserva su código',
+      (tester) async {
+        fakeRepo.throw403ForGuardian = true;
+        await tester.pumpWidget(
+          _buildTestableWidget(
+            child: const ReadNfcScreen(),
+            repo: fakeRepo,
+            authRepo: fakeAuth,
+          ),
+        );
+        await tester.pump();
+        await _advanceToStep2(tester);
+
+        await tester.enterText(find.byType(TextField), 'HWB-GUARDIAN-01');
+        await tester.tap(find.byType(OutlinedButton));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('sin escanear su dispositivo'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('arjeta'), findsNothing);
+
+        await tester.tap(find.text('Dispositivo del cuidador ilegible'));
+        await tester.pump();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockDb.logEmergencyAccess(
+            patientUid: 'HWB-MENOR-05',
+            userId: any(named: 'userId'),
+            ownerUserId: any(named: 'ownerUserId'),
+            organizationId: any(named: 'organizationId'),
+            reason: 'manual_guardian_uid: card_unreadable',
+          ),
+        ).called(1);
+      },
+    );
+
+    testWidgets(
       'Cuidador tecleado con espacios y minúsculas: el repo recibe el UID normalizado (04:1a:2c:de o 04:1A:2C:DE)',
       (tester) async {
         fakeRepo.throw403ForGuardian = true;
