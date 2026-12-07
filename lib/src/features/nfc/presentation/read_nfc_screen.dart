@@ -520,7 +520,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       ),
       (
         'card_unreadable',
-        isEs ? 'Tarjeta del cuidador ilegible' : 'Guardian card unreadable',
+        isEs
+            ? 'Dispositivo del cuidador ilegible'
+            : 'Guardian device unreadable',
       ),
       ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
     ];
@@ -543,8 +545,8 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               children: [
                 Text(
                   isEs
-                      ? 'Ingresar el UID del cuidador sin escanear su tarjeta queda registrado como acceso excepcional. Seleccione el motivo:'
-                      : 'Entering the guardian UID without scanning the card is logged as exceptional access. Select a reason:',
+                      ? 'Ingresar el UID del cuidador sin escanear su dispositivo queda registrado como acceso excepcional. Seleccione el motivo:'
+                      : 'Entering the guardian UID without scanning their device is logged as exceptional access. Select a reason:',
                 ),
                 const SizedBox(height: 12),
                 for (final (code, label) in options)

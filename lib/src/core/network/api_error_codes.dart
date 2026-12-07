@@ -18,7 +18,7 @@ abstract final class ApiErrorCode {
   /// doubles up to 15 minutes.
   static const String loginPaused = 'login_paused';
 
-  /// /scan of a minor without the guardian card (403).
+  /// /scan of a minor without the guardian device (403).
   static const String guardianRequired = 'guardian_required';
 
   /// /scan of a minor with a card that is not one of the guardians' (403).
