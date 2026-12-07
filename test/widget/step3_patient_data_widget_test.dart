@@ -257,7 +257,9 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
 
         var continued = false;
-        final draft = RegisterDraft();
+        final draft = RegisterDraft()
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(
@@ -310,7 +312,9 @@ void main() {
 
         for (final invalidWeight in ['-5', '0', '351', '18 kg', '18,4,2']) {
           var continued = false;
-          final draft = RegisterDraft();
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(
@@ -379,7 +383,9 @@ void main() {
 
         for (final invalidHeight in ['-10', '19', '251', '150 cm']) {
           var continued = false;
-          final draft = RegisterDraft();
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(
@@ -447,7 +453,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       var continued = false;
-      final draft = RegisterDraft();
+      final draft = RegisterDraft()
+        ..biologicalSex = 'F'
+        ..nationalityCode = 'COL';
       await tester.pumpWidget(
         _wrap(
           Step3PatientData(
@@ -632,6 +640,8 @@ void main() {
 
       var continued = false;
       final draft = RegisterDraft()
+        ..biologicalSex = 'F'
+        ..nationalityCode = 'COL'
         ..weight = 70.5
         ..height = 175.0;
 
@@ -772,7 +782,7 @@ void main() {
 
           // Selección en Dropdown de Nacionalidad (ejecuta el callback de onChanged faltante)
           final natDropdown = find.ancestor(
-            of: find.textContaining('Colombiana'),
+            of: find.text('Seleccione...'),
             matching: find.byType(InkWell),
           );
           if (natDropdown.evaluate().isNotEmpty) {
@@ -832,7 +842,9 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.resetPhysicalSize);
 
-          final draft = RegisterDraft()..nationalityCode = 'INVALID_NAT';
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'INVALID_NAT';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
@@ -872,7 +884,11 @@ void main() {
             findsNWidgets(2),
             reason: 'en el aviso y bajo el campo',
           );
-          expect(find.textContaining('Nacionalidad no válida'), findsOneWidget);
+          expect(
+            find.textContaining('Nacionalidad no válida'),
+            findsNWidgets(2),
+            reason: 'en el aviso y bajo el selector',
+          );
         },
       );
 
@@ -884,7 +900,10 @@ void main() {
           addTearDown(tester.view.resetPhysicalSize);
 
           var continued = false;
-          final draft = RegisterDraft()..ethnicity = '1';
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL'
+            ..ethnicity = '1';
 
           await tester.pumpWidget(
             _wrap(
@@ -1110,7 +1129,10 @@ void main() {
         addTearDown(tester.view.reset);
 
         var continued = false;
-        final draft = RegisterDraft()..dob = DateTime(1995, 5, 20);
+        final draft = RegisterDraft()
+          ..dob = DateTime(1995, 5, 20)
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(
@@ -1152,7 +1174,10 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final draft = RegisterDraft()..dob = DateTime(1995, 5, 20);
+        final draft = RegisterDraft()
+          ..dob = DateTime(1995, 5, 20)
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
@@ -1308,4 +1333,35 @@ void main() {
       );
     },
   );
+
+  group('Step3PatientData — sin valores por defecto en sexo y nacionalidad', () {
+    testWidgets(
+      'un borrador nuevo no preselecciona sexo ni nacionalidad y Continuar exige ambos',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 3500);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final draft = RegisterDraft();
+        expect(draft.biologicalSex, isNull);
+        expect(draft.nationalityCode, isNull);
+
+        await tester.pumpWidget(
+          _wrap(
+            Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Seleccione...'), findsOneWidget);
+
+        await _reveal(tester, _continueButton);
+        await tester.tap(_continueButton);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Sexo biológico'), findsWidgets);
+        expect(find.textContaining('Nacionalidad'), findsWidgets);
+      },
+    );
+  });
 }

@@ -16,10 +16,10 @@ class RegisterDraft {
   String firstLastName = '';
   String? secondLastName;
   DateTime? dob;
-  String biologicalSex = 'F';
+  String? biologicalSex;
   String? genderIdentity;
-  String nationalityCode = 'COL';
-  String? nationalityName = 'Colombia';
+  String? nationalityCode;
+  String? nationalityName;
   String? ethnicity;
   String? ethnicCommunity;
   String? disabilityCategory;
@@ -80,9 +80,9 @@ class RegisterDraft {
         firstLastName: firstLastName,
         secondLastName: secondLastName,
         dob: dobStr,
-        nationalityCode: nationalityCode,
+        nationalityCode: nationalityCode ?? '',
         nationalityName: nationalityName,
-        biologicalSex: biologicalSex,
+        biologicalSex: biologicalSex ?? '',
         genderIdentity: genderIdentity,
         ethnicity: ethnicity,
         ethnicCommunity: ethnicCommunity,

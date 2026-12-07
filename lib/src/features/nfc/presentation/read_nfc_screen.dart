@@ -1,5 +1,6 @@
 // lib/src/features/nfc/presentation/read_nfc_screen.dart
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -11,7 +12,16 @@ import '../../../core/nfc/nfc_keyring.dart';
 import '../../../core/nfc/nfc_payload_codec.dart';
 import '../../../core/nfc/nfc_payload_service.dart' as payload;
 import '../../../core/nfc/nfc_service.dart';
-import '../../../core/nfc/nfc_session_types.dart' show normalizeTypedNfcUid;
+import '../../../core/nfc/nfc_session_types.dart'
+    show
+        NfcBusyException,
+        NfcCancelledException,
+        NfcDisabledException,
+        NfcInterruptedException,
+        NfcSessionException,
+        NfcTagAlreadyPresentException,
+        NfcTimeoutException,
+        normalizeTypedNfcUid;
 import '../../../core/nfc/nfc_session_manager.dart' show normalizeNfcUid;
 import '../../../core/nfc/nfc_triage_payload.dart';
 import '../../../design/tokens/app_colors.dart';
@@ -22,6 +32,9 @@ import 'shared_read_nfc_header.dart';
 
 class ReadNfcScreen extends StatefulWidget {
   const ReadNfcScreen({super.key});
+
+  @visibleForTesting
+  static bool? debugExpandManualPanelOverride;
 
   @visibleForTesting
   static Future<payload.HwbChipReadResult> Function({
@@ -53,6 +66,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
   bool _nfcSessionExpired = false;
 
+  late bool _manualPanelExpanded =
+      ReadNfcScreen.debugExpandManualPanelOverride ?? kIsWeb;
+
   String? _patientDeviceUid;
 
   final _patientUidCtrl = TextEditingController();
@@ -64,6 +80,29 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     _patientUidCtrl.dispose();
     _guardianUidCtrl.dispose();
     super.dispose();
+  }
+
+  void _cancelScan() {
+    NfcService.stopSession();
+    if (mounted) {
+      setState(() {
+        _scanning = false;
+      });
+    }
+  }
+
+  /// Returns a localized message for an NFC session error, or `null` when the
+  /// user cancelled / interrupted the scan (not an error to display).
+  String? _nfcSessionErrorMessage(NfcSessionException e) {
+    final s = AppStrings.of(context);
+    if (e is NfcCancelledException || e is NfcInterruptedException) {
+      return null;
+    }
+    if (e is NfcTimeoutException) return s.nfcErrorTimeout;
+    if (e is NfcDisabledException) return s.nfcErrorDisabled;
+    if (e is NfcTagAlreadyPresentException) return s.nfcErrorAlreadyPresent;
+    if (e is NfcBusyException) return s.nfcErrorBusy;
+    return s.nfcErrorGeneric;
   }
 
   Future<void> _recordChipKeyVersion(payload.HwbChipReadResult chip) async {
@@ -108,7 +147,16 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (mounted) {
         setState(() {
           _scanning = false;
+          _manualPanelExpanded = true;
           _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
+        });
+      }
+      return;
+    } on NfcSessionException catch (e) {
+      if (mounted) {
+        setState(() {
+          _scanning = false;
+          _errorMessage = _nfcSessionErrorMessage(e);
         });
       }
       return;
@@ -128,6 +176,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         if (mounted) {
           setState(() {
             _scanning = false;
+            _manualPanelExpanded = true;
             _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
           });
         }
@@ -136,7 +185,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         if (mounted) {
           setState(() {
             _scanning = false;
-            _errorMessage = e.message;
+            _errorMessage = _nfcSessionErrorMessage(e);
           });
         }
         return;
@@ -151,7 +200,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       setState(() {
         _scanning = false;
         _errorMessage = isEs
-            ? 'Estes es el dispositivo del cuidador. Escanee primero el dispositivo del paciente.'
+            ? 'Este es el dispositivo del cuidador. Escanee primero el dispositivo del paciente.'
             : 'This is the guardian device. Scan the patient device first.';
       });
       return;
@@ -272,15 +321,18 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       final keyring = await authRepository.getNfcKeyring();
       if (keyring == null || keyring.isEmpty) {
         final bool expired = await authRepository.isNfcSessionExpired();
-        throw NfcSessionException(
-          expired
+        if (!mounted) return;
+        setState(() {
+          _scanning = false;
+          _errorMessage = expired
               ? (isEs
                     ? 'Su sesión expiró. Inicie sesión de nuevo para leer dispositivos NFC.'
                     : 'Your session expired. Log in again to read NFC devices.')
               : (isEs
                     ? 'No hay llave NFC disponible.'
-                    : 'No NFC key available.'),
-        );
+                    : 'No NFC key available.');
+        });
+        return;
       }
       final chip = ReadNfcScreen.overrideReadHwbChip != null
           ? await ReadNfcScreen.overrideReadHwbChip!(
@@ -370,7 +422,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (!mounted) return;
       setState(() {
         _scanning = false;
-        _errorMessage = e.message;
+        _errorMessage = _nfcSessionErrorMessage(e);
       });
     } catch (_) {
       if (!mounted) return;
@@ -587,16 +639,16 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (mounted) {
         setState(() {
           _scanning = false;
+          _manualPanelExpanded = true;
           _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
         });
       }
     } on NfcSessionException catch (e) {
-      if (mounted) {
-        setState(() {
-          _scanning = false;
-          _errorMessage = e.message;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _scanning = false;
+        _errorMessage = _nfcSessionErrorMessage(e);
+      });
     }
   }
 
@@ -669,9 +721,19 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   static bool _isGuardianCheck(ApiException e) =>
       ApiErrorCode.isGuardianCheck(e.code);
 
-  String _apiErrorMessage(ApiException e) =>
-      ApiErrorCode.describe(e.code, isEs: AppStrings.of(context).isEs) ??
-      e.message;
+  String _apiErrorMessage(ApiException e) {
+    final s = AppStrings.of(context);
+    final described = ApiErrorCode.describe(e.code, isEs: s.isEs);
+    if (described != null) return described;
+    if (e.statusCode == 404) return s.nfcApiNotFound;
+    if (e.statusCode == 401 || e.statusCode == 403) {
+      return s.nfcApiUnauthorized;
+    }
+    if (e.statusCode != null && e.statusCode! >= 500) {
+      return s.nfcApiServerError;
+    }
+    return s.nfcApiGenericError;
+  }
 
   Future<void> _openProfile(
     PatientFullRecord patient, {
@@ -717,7 +779,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.primaryStrong,
       body: SafeArea(
         child: Stack(
           children: [
@@ -750,6 +812,23 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     );
   }
 
+  Widget _buildCancelButton(AppStrings s) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: OutlinedButton(
+        onPressed: _cancelScan,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.white,
+          side: const BorderSide(color: AppColors.white),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: Text(s.cancel),
+      ),
+    );
+  }
+
   Widget _buildPatientStep(AppStrings s) {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
@@ -761,7 +840,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           ),
           const SizedBox(height: 28),
           Text(
-            s.scanPatientHeadline,
+            _scanning ? s.scanning : s.scanPatientHeadline,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.white,
@@ -771,14 +850,15 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            s.scanPatientHint,
+            _scanning ? s.nfcScanningHint : s.scanPatientHint,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
+              color: AppColors.white,
+              fontSize: 13,
               height: 1.4,
             ),
           ),
+          if (_scanning) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),
@@ -791,6 +871,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             label: s.manualPatientUidLabel,
             hint: s.manualPatientUidHint,
             controller: _patientUidCtrl,
+            expanded: _manualPanelExpanded,
+            onToggle: () =>
+                setState(() => _manualPanelExpanded = !_manualPanelExpanded),
             onSubmit: _scanning ? null : _submitPatientFromForm,
           ),
         ],
@@ -812,7 +895,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: Colors.black.withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -841,10 +924,11 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             scanning: _scanning,
             onTap: _scanning ? null : _scanGuardianOffline,
             color: AppColors.accent,
+            iconColor: AppColors.textPrimary,
           ),
           const SizedBox(height: 28),
           Text(
-            s.scanGuardianHeadline,
+            _scanning ? s.scanning : s.scanGuardianHeadline,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.white,
@@ -854,16 +938,19 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            isEs
-                ? '$name es menor de edad. Se requiere el dispositivo del cuidador para ver la historia completa.'
-                : '$name is a minor. The guardian device is required to see the full record.',
+            _scanning
+                ? s.nfcScanningHint
+                : (isEs
+                      ? '$name es menor de edad. Se requiere el dispositivo del cuidador para ver la historia completa.'
+                      : '$name is a minor. The guardian device is required to see the full record.'),
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.white.withValues(alpha: 0.85),
+            style: const TextStyle(
+              color: AppColors.white,
               fontSize: 14,
               height: 1.35,
             ),
           ),
+          if (_scanning) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),
@@ -875,7 +962,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
+              color: Colors.black.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Column(
@@ -905,8 +992,8 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
                       ? 'Muestra los datos de triaje del chip (identificación, documento, alergias, tipo de sangre y condiciones crónicas). Queda registrado.'
                       : 'Shows the chip triage data (identification, ID document, allergies, blood type and chronic conditions). It is logged.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.white.withValues(alpha: 0.8),
+                  style: const TextStyle(
+                    color: AppColors.white,
                     fontSize: 12,
                     height: 1.3,
                   ),
@@ -927,7 +1014,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: Colors.black.withValues(alpha: 0.22),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -951,10 +1038,11 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             scanning: _scanning,
             onTap: _scanning ? null : _scanGuardian,
             color: AppColors.accent,
+            iconColor: AppColors.textPrimary,
           ),
           const SizedBox(height: 28),
           Text(
-            s.scanGuardianHeadline,
+            _scanning ? s.scanning : s.scanGuardianHeadline,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.white,
@@ -962,6 +1050,19 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (_scanning) ...[
+            const SizedBox(height: 6),
+            Text(
+              s.nfcScanningHint,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.white,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            _buildCancelButton(s),
+          ],
           const SizedBox(height: 6),
 
           if (_errorMessage != null) ...[
@@ -975,6 +1076,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             label: s.manualGuardianUidLabel,
             hint: s.manualGuardianUidHint,
             controller: _guardianUidCtrl,
+            expanded: _manualPanelExpanded,
+            onToggle: () =>
+                setState(() => _manualPanelExpanded = !_manualPanelExpanded),
             onSubmit: _scanning ? null : _submitGuardianFromForm,
           ),
         ],
@@ -987,64 +1091,72 @@ class _NfcButton extends StatelessWidget {
   const _NfcButton({
     required this.scanning,
     required this.onTap,
-    this.color = const Color(0xFFFB8C00),
+    this.color = AppColors.warningStrong,
+    this.iconColor = AppColors.white,
   });
 
   final bool scanning;
   final VoidCallback? onTap;
   final Color color;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.07),
+    final s = AppStrings.of(context);
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: scanning ? s.scanning : s.scanWristband,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.07),
+              ),
             ),
-          ),
-          Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.12),
+            Container(
+              width: 160,
+              height: 160,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
             ),
-          ),
-          Container(
-            width: 110,
-            height: 110,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withValues(alpha: 0.45),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: scanning
-                ? const Center(
-                    child: SizedBox(
-                      width: 38,
-                      height: 38,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 3,
-                        color: AppColors.white,
+            Container(
+              width: 110,
+              height: 110,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color,
+                boxShadow: [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.45),
+                    blurRadius: 20,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: scanning
+                  ? Center(
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: iconColor,
+                        ),
                       ),
-                    ),
-                  )
-                : const Icon(Icons.wifi, size: 50, color: AppColors.white),
-          ),
-        ],
+                    )
+                  : Icon(Icons.wifi, size: 50, color: iconColor),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1055,103 +1167,140 @@ class _ManualUidPanel extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.controller,
+    required this.expanded,
+    required this.onToggle,
     required this.onSubmit,
   });
 
   final String label;
   final String hint;
   final TextEditingController controller;
+  final bool expanded;
+  final VoidCallback onToggle;
   final VoidCallback? onSubmit;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: Colors.black.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.keyboard_outlined,
-                size: 16,
-                color: AppColors.white,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: InkWell(
+              onTap: onToggle,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: controller,
-            style: const TextStyle(
-              color: AppColors.white,
-              fontSize: 14,
-              fontFamily: 'monospace',
-            ),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(
-                color: Colors.white.withValues(alpha: 0.5),
-                fontSize: 13,
-                fontFamily: 'monospace',
-              ),
-              filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.1),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(
-                  color: Colors.white.withValues(alpha: 0.25),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: AppColors.white,
-                  width: 1.4,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.keyboard_outlined,
+                      size: 18,
+                      color: AppColors.white,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: AppColors.white,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            height: 40,
-            child: OutlinedButton(
-              onPressed: onSubmit,
-              style: OutlinedButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
-              ),
-              child: Text(
-                AppStrings.of(context).useManualUid,
-                style: const TextStyle(
-                  color: AppColors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    label: label,
+                    child: TextField(
+                      controller: controller,
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 14,
+                        fontFamily: 'monospace',
+                      ),
+                      decoration: InputDecoration(
+                        hintText: hint,
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.65),
+                          fontSize: 13,
+                          fontFamily: 'monospace',
+                        ),
+                        filled: true,
+                        fillColor: Colors.black.withValues(alpha: 0.14),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(
+                            color: AppColors.white,
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: onSubmit,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        side: const BorderSide(color: AppColors.white),
+                      ),
+                      child: Text(
+                        AppStrings.of(context).useManualUid,
+                        style: const TextStyle(
+                          color: AppColors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1167,7 +1316,7 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.18),
+        color: AppColors.riskRed,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.white.withValues(alpha: 0.3)),
       ),

@@ -427,7 +427,7 @@ class _Header extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.primary, AppColors.primary],
+          colors: [AppColors.primaryStrong, AppColors.primaryStrong],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
       ),
@@ -456,7 +456,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             '$greeting,',
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            style: const TextStyle(color: AppColors.white, fontSize: 14),
           ),
           const SizedBox(height: 2),
           Text(
@@ -482,7 +482,7 @@ class _Header extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
+                      color: Colors.black.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -513,7 +513,7 @@ class _Header extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade800,
+                        color: AppColors.warningStrong,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
@@ -825,9 +825,9 @@ class _SyncCardState extends State<_SyncCard> {
                       style: TextStyle(
                         fontSize: 13,
                         color: _blockedCount > 0
-                            ? AppColors.error
+                            ? AppColors.riskRed
                             : (_pendingCount > 0
-                                  ? const Color(0xFFB8860B)
+                                  ? AppColors.warningText
                                   : AppColors.textSecondary),
                       ),
                     ),
@@ -841,8 +841,8 @@ class _SyncCardState extends State<_SyncCard> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _blockedCount > 0
-                        ? AppColors.error
-                        : const Color(0xFFD4A017),
+                        ? AppColors.riskRed
+                        : AppColors.warningStrong,
                     shape: BoxShape.circle,
                   ),
                   child: Text(

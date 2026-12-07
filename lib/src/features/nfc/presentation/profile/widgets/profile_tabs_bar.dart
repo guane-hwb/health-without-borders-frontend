@@ -18,7 +18,7 @@ class ProfileTabsBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.primary,
+      color: AppColors.primaryStrong,
       width: double.infinity,
       alignment: Alignment.center,
       child: ConstrainedBox(
@@ -37,7 +37,7 @@ class ProfileTabsBar extends StatelessWidget {
             vertical: 8,
           ),
           labelPadding: EdgeInsets.zero,
-          labelColor: AppColors.primary,
+          labelColor: AppColors.primaryStrong,
           unselectedLabelColor: AppColors.white,
           labelStyle: const TextStyle(
             fontSize: 13,

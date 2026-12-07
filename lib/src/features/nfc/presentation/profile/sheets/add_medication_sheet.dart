@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../design/tokens/app_colors.dart';
 import '../../../domain/patient_record.dart';
+import '../../patient_allergy_banner.dart';
 
 const _kEnabledBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -25,8 +26,14 @@ const _kInputStyle = TextStyle(
 );
 
 class AddMedicationSheet extends StatefulWidget {
-  const AddMedicationSheet({super.key, required this.onAdd});
+  const AddMedicationSheet({
+    super.key,
+    required this.onAdd,
+    this.allergies = const <AllergyInfo>[],
+  });
+
   final ValueChanged<MedicationStatementItem> onAdd;
+  final List<AllergyInfo> allergies;
 
   @override
   State<AddMedicationSheet> createState() => _AddMedicationSheetState();
@@ -224,6 +231,57 @@ class _AddMedicationSheetState extends State<AddMedicationSheet> {
                     thickness: 1,
                     color: AppColors.divider,
                   ),
+
+                  if (widget.allergies.any((a) => a.category == '01')) ...[
+                    Builder(
+                      builder: (_) {
+                        final names = PatientAllergyBanner.formatAllergies(
+                          widget.allergies
+                              .where((a) => a.category == '01')
+                              .toList(),
+                        );
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppColors.riskRed,
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 18,
+                                  color: AppColors.riskRed,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  isEs
+                                      ? 'Alergias a medicamentos: $names.'
+                                      : 'Medication allergies: $names.',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.riskRed,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
 
                   _ValidatedField(
                     label: '${s.medicationLabel} *',

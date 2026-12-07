@@ -15,6 +15,7 @@ import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'shared_read_nfc_header.dart';
 import './profile/shared/voice_text_area.dart';
+import 'patient_allergy_banner.dart';
 
 /// Screen for adding a medical consultation (MedicalHistoryItem) to a patient.
 /// Covers every field of MedicalHistoryItem from patient.py.
@@ -470,6 +471,10 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                     title: s.addConsultation,
                     onBack: () => Navigator.of(context).maybePop(),
                   ),
+                  if (_patient != null &&
+                      !_saved &&
+                      _patient!.allergies.isNotEmpty)
+                    PatientAllergyBanner(allergies: _patient!.allergies),
                   Expanded(
                     child: _patient == null
                         ? _buildScanStep()
@@ -854,36 +859,52 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             children: [
               if (_patient?.allergies.any((a) => a.category == '01') ==
                   true) ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.error.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.warning,
-                        size: 16,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          isEs
-                              ? 'Paciente con alergias registradas. Verifique antes de prescribir.'
-                              : 'Patient has recorded allergies. Check before prescribing.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.error,
-                          ),
+                Builder(
+                  builder: (_) {
+                    final medAllergies = _patient!.allergies
+                        .where((a) => a.category == '01')
+                        .toList();
+                    final names = PatientAllergyBanner.formatAllergies(
+                      medAllergies,
+                    );
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.riskRed,
+                          width: 1.2,
                         ),
                       ),
-                    ],
-                  ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: AppColors.riskRed,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isEs
+                                  ? 'Alergias a medicamentos: $names. Verifique antes de prescribir.'
+                                  : 'Medication allergies: $names. Check before prescribing.',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.riskRed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 10),
               ],
@@ -1243,7 +1264,6 @@ class _PatientBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
 
     final sexLabel =
         {
@@ -1286,35 +1306,6 @@ class _PatientBadge extends StatelessWidget {
               ],
             ),
           ),
-          if (patient.allergies.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.warning_amber,
-                    size: 14,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    patient.allergies.length == 1
-                        ? '1 ${isEs ? 'alergia' : 'allergy'}'
-                        : '${patient.allergies.length} ${isEs ? 'alergias' : 'allergies'}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );

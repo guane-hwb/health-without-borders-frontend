@@ -41,9 +41,15 @@ abstract final class AppTheme {
     return base.copyWith(
       appBarTheme: const AppBarTheme(
         centerTitle: true,
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.primaryStrong,
         foregroundColor: AppColors.white,
         elevation: 0,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primaryStrong,
+          foregroundColor: AppColors.white,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

@@ -16,6 +16,7 @@ import '../../../shared/widgets/form_widgets.dart';
 import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'shared_read_nfc_header.dart';
+import 'patient_allergy_banner.dart';
 
 // ── Internal template for each vaccine in the session ──────────────────────────────
 class _VaccineEntry {
@@ -296,6 +297,10 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                     title: titleText,
                     onBack: () => Navigator.of(context).maybePop(),
                   ),
+                  if (_patient != null &&
+                      !_saved &&
+                      _patient!.allergies.isNotEmpty)
+                    PatientAllergyBanner(allergies: _patient!.allergies),
                   Expanded(
                     child: _patient == null
                         ? _buildScanStep()

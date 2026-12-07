@@ -425,6 +425,16 @@ class AppStrings {
   String get manualGuardianUidLabel => _get('manualGuardianUidLabel');
   String get manualGuardianUidHint => _get('manualGuardianUidHint');
   String get useManualUid => _get('useManualUid');
+  String get nfcScanningHint => _get('nfcScanningHint');
+  String get nfcErrorTimeout => _get('nfcErrorTimeout');
+  String get nfcErrorDisabled => _get('nfcErrorDisabled');
+  String get nfcErrorAlreadyPresent => _get('nfcErrorAlreadyPresent');
+  String get nfcErrorBusy => _get('nfcErrorBusy');
+  String get nfcErrorGeneric => _get('nfcErrorGeneric');
+  String get nfcApiNotFound => _get('nfcApiNotFound');
+  String get nfcApiUnauthorized => _get('nfcApiUnauthorized');
+  String get nfcApiServerError => _get('nfcApiServerError');
+  String get nfcApiGenericError => _get('nfcApiGenericError');
 
   // Search v2 ──────────────────────────────────────────────────────────────
   String get searchPatientTitle => _get('searchPatientTitle');
@@ -788,7 +798,7 @@ class AppStrings {
     'scanNewWristbandSub': 'El sistema verificará que no esté asignada',
     'wristbandReady': 'lista — nueva',
     'nfcNotAvailable': 'NFC no disponible. Use entrada manual.',
-    'manualUidHint': 'UID manual (testing)',
+    'manualUidHint': 'Código manual del dispositivo',
     'validWristbands': 'Dispositivos NFC válidos: NTAG213/215/216 *',
     'patientData': 'Datos del paciente',
     'registrationComplete': 'Registro completo',
@@ -1052,11 +1062,25 @@ class AppStrings {
     'scanGuardianHeadline': 'Acerque el dispositivo NFC del cuidador',
     'patientWristbandReady': 'dispositivo NFC del paciente leída',
     'nfcNotAvailableHint': 'NFC no disponible. Use el campo manual debajo.',
-    'manualPatientUidLabel': 'UID manual del paciente (testing)',
+    'manualPatientUidLabel': 'Código del dispositivo del paciente',
     'manualPatientUidHint': 'Ej. 04:1A:2C:DE:3F:40:80',
-    'manualGuardianUidLabel': 'UID manual del cuidador (testing)',
+    'manualGuardianUidLabel': 'Código del dispositivo del cuidador',
     'manualGuardianUidHint': 'Ej. 04:8E:7F:11:22:33:44',
-    'useManualUid': 'Usar UID manual',
+    'useManualUid': 'Buscar por código',
+    'nfcScanningHint':
+        'Mantenga el dispositivo cerca de la parte trasera del equipo.',
+    'nfcErrorTimeout':
+        'No se detectó ningún dispositivo. Acérquelo al lector e intente de nuevo.',
+    'nfcErrorDisabled':
+        'El NFC está apagado. Actívelo en los ajustes del equipo.',
+    'nfcErrorAlreadyPresent': 'Retire el dispositivo y vuelva a acercarlo.',
+    'nfcErrorBusy': 'Ya hay otra lectura NFC en curso. Espere un momento.',
+    'nfcErrorGeneric': 'No se pudo leer el dispositivo. Intente de nuevo.',
+    'nfcApiNotFound': 'No se encontró ningún paciente con este dispositivo.',
+    'nfcApiUnauthorized': 'No tiene permisos para consultar este paciente.',
+    'nfcApiServerError':
+        'El servidor no respondió. Intente de nuevo en unos momentos.',
+    'nfcApiGenericError': 'No se pudo consultar el paciente. Intente de nuevo.',
     // Search v2
     'searchPatientTitle': 'Buscar paciente',
     'searchSubtitle': 'Identificación estricta · Ley 1581/2012',
@@ -1452,7 +1476,7 @@ class AppStrings {
     'scanNewWristbandSub': 'The system will verify it is not assigned',
     'wristbandReady': 'ready — new',
     'nfcNotAvailable': 'NFC not available. Use manual entry.',
-    'manualUidHint': 'Manual UID (testing)',
+    'manualUidHint': 'Manual device code',
     'validWristbands': 'Valid device: NTAG213/215/216 *',
     'patientData': 'Patient data',
     'registrationComplete': 'Registration complete',
@@ -1717,11 +1741,23 @@ class AppStrings {
     'scanGuardianHeadline': "Tap to scan the guardian's device",
     'patientWristbandReady': 'Patient device ready',
     'nfcNotAvailableHint': 'NFC unavailable. Use manual entry below.',
-    'manualPatientUidLabel': 'Manual patient UID (testing)',
+    'manualPatientUidLabel': 'Patient device code',
     'manualPatientUidHint': 'E.g. 04:1A:2C:DE:3F:40:80',
-    'manualGuardianUidLabel': 'Manual guardian UID (testing)',
+    'manualGuardianUidLabel': 'Guardian device code',
     'manualGuardianUidHint': 'E.g. 04:8E:7F:11:22:33:44',
-    'useManualUid': 'Use manual UID',
+    'useManualUid': 'Search by code',
+    'nfcScanningHint': 'Hold the device close to the back of the reader.',
+    'nfcErrorTimeout':
+        'No device detected. Hold it against the reader and try again.',
+    'nfcErrorDisabled': 'NFC is turned off. Enable it in system settings.',
+    'nfcErrorAlreadyPresent': 'Lift the device away and tap it again.',
+    'nfcErrorBusy': 'Another NFC operation is already in progress.',
+    'nfcErrorGeneric': 'Could not read the device. Please try again.',
+    'nfcApiNotFound': 'No patient was found for this device.',
+    'nfcApiUnauthorized': 'You are not authorized to view this patient.',
+    'nfcApiServerError':
+        'The server did not respond. Please try again in a moment.',
+    'nfcApiGenericError': 'Could not look up this patient. Please try again.',
 
     // Search v2
     'searchPatientTitle': 'Search patient',

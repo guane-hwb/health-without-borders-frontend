@@ -47,7 +47,7 @@ class ProfileHeader extends StatelessWidget {
     final isEs = s.isEs;
 
     return Container(
-      color: AppColors.primary,
+      color: AppColors.primaryStrong,
       padding: const EdgeInsets.fromLTRB(8, 6, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,6 +56,7 @@ class ProfileHeader extends StatelessWidget {
             children: [
               IconButton(
                 onPressed: onBack,
+                tooltip: s.back,
                 icon: const Icon(Icons.arrow_back, color: AppColors.white),
               ),
               const Spacer(),
@@ -66,6 +67,7 @@ class ProfileHeader extends StatelessWidget {
                   enabled: !isSyncing,
                   child: IconButton(
                     onPressed: isSyncing ? null : onSync,
+                    tooltip: isEs ? 'Sincronizar cambios' : 'Sync changes',
                     icon: isSyncing
                         ? const SizedBox(
                             width: 20,
@@ -226,8 +228,8 @@ class PillChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: filled
-            ? Colors.white.withValues(alpha: 0.28)
-            : Colors.white.withValues(alpha: 0.14),
+            ? Colors.black.withValues(alpha: 0.24)
+            : Colors.black.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
       ),
@@ -250,20 +252,25 @@ class LanguageToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocale.of(context);
     final isEs = loc.locale == 'es';
-    return GestureDetector(
-      onTap: () => loc.setLocale(isEs ? 'en' : 'es'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            LangDot(label: 'ES', selected: isEs),
-            const SizedBox(width: 2),
-            LangDot(label: 'EN', selected: !isEs),
-          ],
+    return Semantics(
+      button: true,
+      label: isEs ? 'Cambiar idioma a inglés' : 'Switch language to Spanish',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => loc.setLocale(isEs ? 'en' : 'es'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              LangDot(label: 'ES', selected: isEs),
+              const SizedBox(width: 2),
+              LangDot(label: 'EN', selected: !isEs),
+            ],
+          ),
         ),
       ),
     );
@@ -286,7 +293,7 @@ class LangDot extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: selected ? AppColors.primary : AppColors.white,
+          color: selected ? AppColors.primaryStrong : AppColors.white,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),

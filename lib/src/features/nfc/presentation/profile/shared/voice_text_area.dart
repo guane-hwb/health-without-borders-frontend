@@ -227,16 +227,19 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
     final s = AppStrings.of(context);
     final isEs = s.isEs;
     final isOnlineNotifier = AppScope.of(context).syncEngine.isOnline;
+    final cleanLabel = widget.label.replaceAll('*', '').trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+        ExcludeSemantics(
+          child: Text(
+            widget.label,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -245,37 +248,40 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
           builder: (context, isOnline, _) {
             return Stack(
               children: [
-                TextField(
-                  controller: widget.controller,
-                  maxLines: widget.maxLines,
-                  style: const TextStyle(fontSize: 14),
-                  onChanged: widget.onChanged,
-                  decoration: InputDecoration(
-                    hintText: widget.hint,
-                    hintStyle: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.disabled,
-                    ),
-                    contentPadding: EdgeInsets.only(
-                      left: 12,
-                      right: 12,
-                      top: 12,
-                      bottom: isOnline ? 44 : 12,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide(
-                        color: _isListening
-                            ? AppColors.primary
-                            : AppColors.divider,
-                        width: _isListening ? 2 : 1.5,
+                Semantics(
+                  label: cleanLabel,
+                  child: TextField(
+                    controller: widget.controller,
+                    maxLines: widget.maxLines,
+                    style: const TextStyle(fontSize: 14),
+                    onChanged: widget.onChanged,
+                    decoration: InputDecoration(
+                      hintText: widget.hint,
+                      hintStyle: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.disabled,
                       ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: const BorderSide(
-                        color: AppColors.primary,
-                        width: 2,
+                      contentPadding: EdgeInsets.only(
+                        left: 12,
+                        right: 12,
+                        top: 12,
+                        bottom: isOnline ? 44 : 12,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(
+                          color: _isListening
+                              ? AppColors.primary
+                              : AppColors.divider,
+                          width: _isListening ? 2 : 1.5,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 2,
+                        ),
                       ),
                     ),
                   ),
@@ -284,26 +290,32 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
                   Positioned(
                     right: 8,
                     bottom: 8,
-                    child: GestureDetector(
-                      onTap: _toggleListening,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: _isListening
-                              ? AppColors.primary
-                              : AppColors.primary.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          _isListening
-                              ? Icons.stop_rounded
-                              : Icons.mic_none_rounded,
-                          size: 18,
-                          color: _isListening
-                              ? AppColors.white
-                              : AppColors.primary,
+                    child: Semantics(
+                      button: true,
+                      label: _isListening
+                          ? (isEs ? 'Detener dictado' : 'Stop dictation')
+                          : (isEs ? 'Dictar por voz' : 'Voice dictation'),
+                      child: GestureDetector(
+                        onTap: _toggleListening,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: _isListening
+                                ? AppColors.primary
+                                : AppColors.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            _isListening
+                                ? Icons.stop_rounded
+                                : Icons.mic_none_rounded,
+                            size: 18,
+                            color: _isListening
+                                ? AppColors.white
+                                : AppColors.primary,
+                          ),
                         ),
                       ),
                     ),

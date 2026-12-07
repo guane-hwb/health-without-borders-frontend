@@ -5,8 +5,8 @@
 //  • Unit  — _formattedDate padding
 //  • Widget — scan step (initial state, NFC icon, manual-search button,
 //             CircularProgressIndicator while scanning)
-//  • Widget — form step (patient badge, add/remove vaccine entries, status
-//             selection, save-button enable/disable)
+//  • Widget — form step (patient badge, allergy banner, add/remove vaccine
+//             entries, status selection, save-button enable/disable)
 //  • Widget — success step (icon, patient name, status rows, error snackbar)
 //  • Widget — returnToProfile path pops with vaccine
 //  • Widget — common vaccine chip selector
@@ -69,27 +69,29 @@ const String _hintCvxCode = 'Ej: 03';
 const String _hintAdminBy = 'Ej: Enf. Ana Ruiz';
 const String _hintAdminAt = 'Ej: Brigada Frontera Cúcuta';
 
-PatientFullRecord _fakePatient({String name = 'Ana García'}) =>
-    PatientFullRecord(
-      patientId: 'P001',
-      deviceUid: 'UID-001',
-      patientInfo: PatientInfo(
-        identification: PatientIdentification(
-          documentType: 'CC',
-          documentNumber: '123456789',
-        ),
-        firstLastName: name.split(' ').length > 1 ? name.split(' ').last : name,
-        firstName: name.split(' ').first,
-        dob: '2010-05-01',
-        biologicalSex: 'F',
-        address: Address(city: 'Bogotá', state: 'Cundinamarca'),
-      ),
-      guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
-      backgroundHistory: null,
-      allergies: [],
-      medicalHistory: [],
-      vaccinationRecord: [],
-    );
+PatientFullRecord _fakePatient({
+  String name = 'Ana García',
+  List<AllergyInfo> allergies = const [],
+}) => PatientFullRecord(
+  patientId: 'P001',
+  deviceUid: 'UID-001',
+  patientInfo: PatientInfo(
+    identification: PatientIdentification(
+      documentType: 'CC',
+      documentNumber: '123456789',
+    ),
+    firstLastName: name.split(' ').length > 1 ? name.split(' ').last : name,
+    firstName: name.split(' ').first,
+    dob: '2010-05-01',
+    biologicalSex: 'F',
+    address: Address(city: 'Bogotá', state: 'Cundinamarca'),
+  ),
+  guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+  backgroundHistory: null,
+  allergies: allergies,
+  medicalHistory: [],
+  vaccinationRecord: [],
+);
 
 // ---------------------------------------------------------------------------
 // Widget wrapper
@@ -361,6 +363,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ana García'), findsOneWidget);
+    });
+
+    testWidgets('muestra franja fija de alergias con alérgeno y reacción', (
+      tester,
+    ) async {
+      final patient = _fakePatient(
+        allergies: [
+          AllergyInfo(
+            category: '01',
+            allergen: 'Penicilina',
+            reaction: 'Anafilaxia',
+          ),
+        ],
+      );
+      await tester.pumpWidget(_buildApp(patient: patient));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Penicilina', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Anafilaxia', findRichText: true),
+        findsOneWidget,
+      );
     });
 
     testWidgets('renders section headers', (tester) async {
