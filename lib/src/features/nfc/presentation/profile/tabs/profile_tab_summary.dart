@@ -183,12 +183,14 @@ class ProfileTabSummary extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      s.noAllergiesRegistered,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        s.noAllergiesRegistered,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -623,13 +625,15 @@ class _ClickableSection extends StatelessWidget {
               children: [
                 Icon(icon, size: 16, color: iconColor),
                 const SizedBox(width: 6),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: iconColor,
-                    letterSpacing: 0.6,
+                Flexible(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: iconColor,
+                      letterSpacing: 0.6,
+                    ),
                   ),
                 ),
                 if (badge > 0) ...[
@@ -680,34 +684,32 @@ class _MiniRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stackVertically = MediaQuery.textScalerOf(context).scale(14) > 20;
+    final labelWidget = Text(
+      label,
+      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+    );
+    final valueWidget = Text(
+      value,
+      style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+      maxLines: maxLines,
+      overflow: TextOverflow.ellipsis,
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+      child: stackVertically
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [labelWidget, const SizedBox(height: 2), valueWidget],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 90, child: labelWidget),
+                Expanded(child: valueWidget),
+              ],
             ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textPrimary,
-              ),
-              maxLines: maxLines,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -799,60 +801,59 @@ class _BackgroundListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final stackVertically = MediaQuery.textScalerOf(context).scale(14) > 20;
     final visible = items.take(3).toList();
     final remaining = items.length - visible.length;
 
+    final labelWidget = Text(
+      label,
+      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+    );
+
+    final contentWidget = visible.isEmpty
+        ? const Text(
+            '—',
+            style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in visible)
+                Text(
+                  item,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (remaining > 0)
+                Text(
+                  s.moreItems(remaining),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.secondary,
+                  ),
+                ),
+            ],
+          );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+      child: stackVertically
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [labelWidget, const SizedBox(height: 2), contentWidget],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 90, child: labelWidget),
+                Expanded(child: contentWidget),
+              ],
             ),
-          ),
-          Expanded(
-            child: visible.isEmpty
-                ? const Text(
-                    '—',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textPrimary,
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final item in visible)
-                        Text(
-                          item,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      if (remaining > 0)
-                        Text(
-                          s.moreItems(remaining),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.secondary,
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -869,62 +870,61 @@ class _BackgroundMedicationsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final stackVertically = MediaQuery.textScalerOf(context).scale(14) > 20;
     final visible = medications.take(3).toList();
     final remaining = medications.length - visible.length;
 
+    final labelWidget = Text(
+      label,
+      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+    );
+
+    final contentWidget = visible.isEmpty
+        ? const Text(
+            '—',
+            style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final m in visible)
+                Text(
+                  (m.dosage != null && m.dosage!.trim().isNotEmpty)
+                      ? '${m.medicationName} — ${m.dosage!.trim()}'
+                      : m.medicationName,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              if (remaining > 0)
+                Text(
+                  s.moreItems(remaining),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.secondary,
+                  ),
+                ),
+            ],
+          );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+      child: stackVertically
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [labelWidget, const SizedBox(height: 2), contentWidget],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 90, child: labelWidget),
+                Expanded(child: contentWidget),
+              ],
             ),
-          ),
-          Expanded(
-            child: visible.isEmpty
-                ? const Text(
-                    '—',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textPrimary,
-                    ),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final m in visible)
-                        Text(
-                          (m.dosage != null && m.dosage!.trim().isNotEmpty)
-                              ? '${m.medicationName} — ${m.dosage!.trim()}'
-                              : m.medicationName,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      if (remaining > 0)
-                        Text(
-                          s.moreItems(remaining),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.secondary,
-                          ),
-                        ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -1413,15 +1413,17 @@ class _MuacRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final value = muac;
-    return Row(
+    return Wrap(
       key: const ValueKey('muac_summary_row'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 4,
       children: [
         const Icon(
           Icons.accessibility_new,
           size: 12,
           color: AppColors.textSecondary,
         ),
-        const SizedBox(width: 4),
         Text(
           s.muacShort.toUpperCase(),
           style: const TextStyle(
@@ -1431,8 +1433,7 @@ class _MuacRow extends StatelessWidget {
             letterSpacing: 0.5,
           ),
         ),
-        if (changed) ...[const SizedBox(width: 4), _OrangeDot()],
-        const SizedBox(width: 8),
+        if (changed) _OrangeDot(),
         Text(
           value != null ? '${value.toStringAsFixed(1)} cm' : '—',
           style: const TextStyle(
@@ -1441,17 +1442,14 @@ class _MuacRow extends StatelessWidget {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(width: 8),
         if (value != null && applies)
           MuacRiskBadge(risk: classifyMuac(value))
         else if (value != null)
-          Flexible(
-            child: Text(
-              s.muacNoClassification,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textSecondary,
-              ),
+          Text(
+            s.muacNoClassification,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
             ),
           ),
       ],
@@ -1579,12 +1577,14 @@ class _GuardianContent extends StatelessWidget {
                           color: AppColors.success,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          '$docType: ${docNum.trim()}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.success,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            '$docType: ${docNum.trim()}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.success,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -1600,12 +1600,14 @@ class _GuardianContent extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          AppStrings.of(context).consentPending,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                            fontStyle: FontStyle.italic,
+                        Expanded(
+                          child: Text(
+                            AppStrings.of(context).consentPending,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                              fontStyle: FontStyle.italic,
+                            ),
                           ),
                         ),
                       ],

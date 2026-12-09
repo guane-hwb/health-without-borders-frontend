@@ -986,7 +986,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2 requieren intervención'), findsOneWidget);
+        expect(find.text('2 registros necesitan revisión'), findsOneWidget);
         expect(find.byIcon(Icons.cloud_upload_outlined), findsOneWidget);
       },
     );
@@ -1043,7 +1043,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('1 requieren intervención'), findsOneWidget);
+        expect(
+          find.textContaining('1 registro necesita revisión'),
+          findsOneWidget,
+        );
       },
     );
 

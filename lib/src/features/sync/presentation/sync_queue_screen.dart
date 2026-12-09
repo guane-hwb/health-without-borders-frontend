@@ -291,6 +291,7 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                   child: Row(
                     children: [
                       IconButton(
+                        tooltip: s.back,
                         icon: const Icon(
                           Icons.arrow_back_rounded,
                           color: AppColors.white,
@@ -313,55 +314,55 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-                  child: Row(
-                    children: [
-                      const SizedBox(),
-                      const Spacer(),
-                      if (_entries.isNotEmpty)
-                        SizedBox(
-                          height: 33,
-                          child: ElevatedButton.icon(
-                            onPressed: _syncing ? null : _syncAll,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              disabledBackgroundColor: AppColors.disabled,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
+                if (_entries.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: ElevatedButton.icon(
+                          onPressed: _syncing ? null : _syncAll,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            disabledBackgroundColor: AppColors.disabled,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            icon: _syncing
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.white,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.cloud_upload,
-                                    size: 18,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
+                          icon: _syncing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                     color: AppColors.white,
                                   ),
-                            label: Text(
-                              _syncing && _syncTotal > 0
-                                  ? '$_syncedSoFar / $_syncTotal'
-                                  : s.syncAll,
-                              style: const TextStyle(
-                                color: AppColors.white,
-                                fontSize: 14,
-                              ),
+                                )
+                              : const Icon(
+                                  Icons.cloud_upload,
+                                  size: 18,
+                                  color: AppColors.white,
+                                ),
+                          label: Text(
+                            _syncing && _syncTotal > 0
+                                ? '$_syncedSoFar / $_syncTotal'
+                                : s.syncAll,
+                            textAlign: TextAlign.center,
+                            softWrap: true,
+                            style: const TextStyle(
+                              color: AppColors.white,
+                              fontSize: 14,
                             ),
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 14),
                 Expanded(
                   child: _loading
@@ -579,6 +580,8 @@ class _SyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isConflict = entry.syncErrorCode == 409;
+    final isNonRetryable =
+        isConflict || entry.syncErrorCode == 403 || entry.syncErrorCode == 422;
     final hasErr = entry.syncError?.isNotEmpty == true;
     final bool showsError =
         hasErr && !ApiErrorCode.isTransient(entry.syncError);
@@ -610,13 +613,9 @@ class _SyncCard extends StatelessWidget {
               : 'This device is already registered to another patient. Register the patient with a new device.';
         }
       } else if (entry.syncErrorCode == 403) {
-        errorMessage = isEs
-            ? 'Acceso denegado (403): Tu rol no puede sincronizar este cambio. Pide a un usuario con rol clínico (médico o enfermería) que lo reasigne o lo registre.'
-            : 'Access denied (403): Your role cannot sync this change. Ask a clinical user (doctor or nurse) to reassign or register it.';
+        errorMessage = s.syncErrorForbidden;
       } else if (entry.syncErrorCode == 422) {
-        errorMessage = isEs
-            ? 'Error de validación (422): El registro contiene campos incompatibles con el backend.'
-            : 'Validation error (422): The record contains incompatible fields.';
+        errorMessage = s.syncErrorValidation;
       } else {
         errorMessage = _friendlyNetworkError(entry, isEs);
       }
@@ -742,29 +741,38 @@ class _SyncCard extends StatelessWidget {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: Row(
-              children: [
-                if (!isConflict) ...[
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (!isNonRetryable)
+                    _btn(
+                      Icons.cloud_upload,
+                      s.syncNow,
+                      AppColors.primary,
+                      onSync,
+                    ),
                   _btn(
-                    Icons.cloud_upload,
-                    s.syncNow,
-                    AppColors.primary,
-                    onSync,
+                    Icons.visibility,
+                    s.review,
+                    isNonRetryable ? AppColors.primary : AppColors.secondary,
+                    onReview,
                   ),
-                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: AppColors.error,
+                    ),
+                    onPressed: onDelete,
+                    tooltip: s.delete,
+                  ),
                 ],
-                _btn(Icons.visibility, s.review, AppColors.secondary, onReview),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: AppColors.error,
-                  ),
-                  onPressed: onDelete,
-                  tooltip: s.delete,
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -782,21 +790,29 @@ class _SyncCard extends StatelessWidget {
   }
 
   Widget _btn(IconData icon, String label, Color color, VoidCallback onTap) =>
-      SizedBox(
-        height: 30,
-        child: ElevatedButton.icon(
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: ElevatedButton(
           onPressed: onTap,
           style: ElevatedButton.styleFrom(
             backgroundColor: color,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           ),
-          icon: Icon(icon, size: 14, color: AppColors.white),
-          label: Text(
-            label,
-            style: const TextStyle(color: AppColors.white, fontSize: 11),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: AppColors.white),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: const TextStyle(color: AppColors.white, fontSize: 11),
+                ),
+              ),
+            ],
           ),
         ),
       );

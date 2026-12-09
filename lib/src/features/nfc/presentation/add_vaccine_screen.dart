@@ -45,6 +45,7 @@ class _VaccineEntry {
 }
 
 typedef VaccineEntry = _VaccineEntry;
+typedef _VaccineOption = Map<String, String>;
 
 class AddVaccineScreen extends StatefulWidget {
   const AddVaccineScreen({
@@ -388,7 +389,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
           const SizedBox(height: 24),
           SizedBox(
             width: 200,
-            height: 40,
+            height: 48,
             child: OutlinedButton.icon(
               onPressed: _showManualSearchDialog,
               style: OutlinedButton.styleFrom(
@@ -480,7 +481,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    final List<Map<String, String>> commonVaccines = [
+    final List<_VaccineOption> commonVaccines = [
       {
         'name': isEs ? 'BCG (Tuberculosis)' : 'BCG (Tuberculosis)',
         'code': '19',
@@ -584,15 +585,16 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                 color: AppColors.secondary,
               ),
               const SizedBox(width: 8),
-              Text(
-                s.vaccineLabelPlural,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.secondary,
+              Expanded(
+                child: Text(
+                  s.vaccineLabelPlural,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
-              const Spacer(),
               TextButton.icon(
                 onPressed: _addEntry,
                 icon: const Icon(
@@ -609,6 +611,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                   ),
                 ),
                 style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
@@ -668,6 +671,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                 },
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 12,
@@ -685,15 +689,16 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                         color: AppColors.primary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _formattedDate,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary,
+                      Expanded(
+                        child: Text(
+                          _formattedDate,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
-                      const Spacer(),
                       const Icon(
                         Icons.edit_outlined,
                         size: 14,
@@ -740,6 +745,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                   return GestureDetector(
                     onTap: () => setState(() => _status = e.key),
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -943,7 +949,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 46,
+            height: 48,
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: OutlinedButton.styleFrom(
@@ -979,7 +985,7 @@ class _VaccineEntryCard extends StatefulWidget {
   final int index;
   final int total;
   final _VaccineEntry entry;
-  final List<Map<String, String>> commonVaccines;
+  final List<_VaccineOption> commonVaccines;
   final VoidCallback onChanged;
   final VoidCallback? onRemove;
 
@@ -1093,44 +1099,60 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: widget.commonVaccines.map((v) {
                     final sel =
                         entry.nameCtrl.text == v['name'] &&
                         entry.cvxCtrl.text == v['code'];
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          entry.nameCtrl.text = v['name']!;
-                          entry.cvxCtrl.text = v['code']!;
-                        });
-                        widget.onChanged();
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: sel ? AppColors.secondary : AppColors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: sel
-                                ? AppColors.secondary
-                                : const Color(0xFFB0B8C4),
-                            width: 1.5,
+                    return Semantics(
+                      button: true,
+                      selected: sel,
+                      label: v['name']!,
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            entry.nameCtrl.text = v['name']!;
+                            entry.cvxCtrl.text = v['code']!;
+                          });
+                          widget.onChanged();
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
                           ),
-                        ),
-                        child: Text(
-                          v['name']!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: sel
-                                ? AppColors.white
-                                : AppColors.textPrimary,
-                            fontWeight: sel ? FontWeight.w600 : FontWeight.w400,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: sel ? AppColors.secondary : AppColors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: sel
+                                  ? AppColors.secondary
+                                  : const Color(0xFFB0B8C4),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              v['name']!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: sel
+                                    ? AppColors.white
+                                    : AppColors.textPrimary,
+                                fontWeight: sel
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -1178,44 +1200,60 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 6,
+                  runSpacing: 8,
                   children: [
                     for (int i = 1; i <= 5; i++)
-                      GestureDetector(
-                        onTap: () {
-                          setState(() => entry.dose = i);
-                          widget.onChanged();
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: entry.dose == i
-                                ? AppColors.secondary
-                                : AppColors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
+                      Semantics(
+                        button: true,
+                        selected: entry.dose == i,
+                        label: i == 5
+                            ? (isEs ? 'Refuerzo' : 'Booster')
+                            : '${s.doseLabel} $i',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() => entry.dose = i);
+                            widget.onChanged();
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
                               color: entry.dose == i
                                   ? AppColors.secondary
-                                  : const Color(0xFFB0B8C4),
-                              width: 1.5,
+                                  : AppColors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: entry.dose == i
+                                    ? AppColors.secondary
+                                    : const Color(0xFFB0B8C4),
+                                width: 1.5,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            i == 5
-                                ? (isEs ? 'Refuerzo' : 'Booster')
-                                : '${s.doseLabel} $i',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: entry.dose == i
-                                  ? AppColors.white
-                                  : AppColors.textPrimary,
-                              fontWeight: entry.dose == i
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
+                            child: Center(
+                              widthFactor: 1,
+                              heightFactor: 1,
+                              child: Text(
+                                i == 5
+                                    ? (isEs ? 'Refuerzo' : 'Booster')
+                                    : '${s.doseLabel} $i',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: entry.dose == i
+                                      ? AppColors.white
+                                      : AppColors.textPrimary,
+                                  fontWeight: entry.dose == i
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1240,12 +1278,14 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
         if (requiredField)
@@ -1297,12 +1337,14 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: AppColors.secondary),
               const SizedBox(width: 7),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.secondary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
             ],

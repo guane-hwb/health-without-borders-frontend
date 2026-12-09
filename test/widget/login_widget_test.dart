@@ -263,6 +263,24 @@ void main() {
       await tester.pumpWidget(buildSubject());
       expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     });
+
+    testWidgets(
+      'el campo de contraseña vacío no muestra puntos y usa el texto de ayuda',
+      (tester) async {
+        await tester.pumpWidget(buildSubject());
+        final s = AppStrings.forTesting('es');
+
+        final passwordField = tester.widget<TextField>(
+          find.descendant(
+            of: find.byType(TextFormField).last,
+            matching: find.byType(TextField),
+          ),
+        );
+
+        expect(passwordField.decoration?.hintText, s.passwordHint);
+        expect(passwordField.decoration?.hintText, isNot(contains('•')));
+      },
+    );
   });
 
   // ── Group 2: Form Validations ────────────────────────────────────

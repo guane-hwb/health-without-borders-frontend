@@ -1429,7 +1429,7 @@ void main() {
     );
 
     testWidgets(
-      'handles HTTP 403 and HTTP 422 error messages in cards (ES & EN)',
+      'handles HTTP 403 and HTTP 422 error messages without jargon or retry button',
       (tester) async {
         when(
           () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
@@ -1459,11 +1459,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Acceso denegado (403)'), findsOneWidget);
-        expect(
-          find.textContaining('Error de validación (422)'),
-          findsOneWidget,
-        );
+        final s = AppStrings.forTesting('es');
+        expect(find.text(s.syncErrorForbidden), findsOneWidget);
+        expect(find.text(s.syncErrorValidation), findsOneWidget);
+        expect(find.textContaining('403'), findsNothing);
+        expect(find.textContaining('422'), findsNothing);
+        expect(find.textContaining('backend'), findsNothing);
+        expect(find.textContaining('Sync'), findsNothing);
+        expect(find.text(s.syncNow), findsNothing);
+        expect(find.text(s.review), findsNWidgets(2));
       },
     );
 

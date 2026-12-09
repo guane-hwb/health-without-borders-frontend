@@ -503,7 +503,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -516,6 +516,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
           const SizedBox(height: 16),
           Text(
             isEs ? 'Escanear paciente' : 'Scan patient',
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
@@ -564,9 +565,8 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          SizedBox(
-            width: 200,
-            height: 40,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 200, minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _showManualSearchDialog,
               style: OutlinedButton.styleFrom(
@@ -635,6 +635,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final p = _patient!;
     final s = AppStrings.of(context);
     final isEs = s.isEs;
+    final stackFields = MediaQuery.textScalerOf(context).scale(14) > 20;
 
     final careModalityOpts = {
       '01': s.modIntramural,
@@ -748,30 +749,49 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             icon: Icons.badge_outlined,
             title: s.practitioner,
             children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 160,
-                    child: _dropdownField(
-                      s.documentTypeLabel,
-                      _practitionerDocType,
-                      docTypeOpts,
-                      (v) {
-                        if (v != null) setState(() => _practitionerDocType = v);
-                      },
+              if (stackFields) ...[
+                _dropdownField(
+                  s.documentTypeLabel,
+                  _practitionerDocType,
+                  docTypeOpts,
+                  (v) {
+                    if (v != null) setState(() => _practitionerDocType = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                _textField(
+                  s.documentNumberLabel,
+                  _practitionerDocCtrl,
+                  Icons.badge,
+                  keyboardType: TextInputType.number,
+                ),
+              ] else
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 160,
+                      child: _dropdownField(
+                        s.documentTypeLabel,
+                        _practitionerDocType,
+                        docTypeOpts,
+                        (v) {
+                          if (v != null) {
+                            setState(() => _practitionerDocType = v);
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _textField(
-                      s.documentNumberLabel,
-                      _practitionerDocCtrl,
-                      Icons.badge,
-                      keyboardType: TextInputType.number,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _textField(
+                        s.documentNumberLabel,
+                        _practitionerDocCtrl,
+                        Icons.badge,
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 10),
               _textField(s.name, _practitionerNameCtrl, Icons.person_outline),
             ],
@@ -929,8 +949,11 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                 ),
               ],
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 48,
+                ),
                 child: OutlinedButton.icon(
                   onPressed: _addPrescription,
                   icon: const Icon(Icons.add, size: 18),
@@ -938,7 +961,10 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -977,15 +1003,21 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
           ),
           const SizedBox(height: 28),
 
-          SizedBox(
-            width: double.infinity,
-            height: 50,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 50,
+            ),
             child: ElevatedButton.icon(
               key: const ValueKey('guardar_consulta_btn'),
               onPressed: (!_isFormValid || _isSaving) ? null : _save,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 disabledBackgroundColor: AppColors.disabled,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1002,6 +1034,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                   : const Icon(Icons.save, size: 22, color: AppColors.white),
               label: Text(
                 _isSaving ? s.saving : s.addConsultationButton,
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.white, fontSize: 16),
               ),
             ),
@@ -1017,7 +1050,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1048,6 +1081,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
               fontSize: 14,
               color: AppColors.textSecondary,
             ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
           _StatusRow(
@@ -1094,9 +1128,11 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             ),
           ],
           const SizedBox(height: 40),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 48,
+            ),
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).pop(_createdConsultation),
               style: OutlinedButton.styleFrom(
@@ -1344,12 +1380,14 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: AppColors.primary),
               const SizedBox(width: 7),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.secondary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
             ],
@@ -1448,15 +1486,17 @@ class _DateTimeRow extends StatelessWidget {
                         color: AppColors.secondary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        value != null
-                            ? _format(value!)
-                            : (isEs ? '— no definido —' : '— undefined —'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: value != null
-                              ? AppColors.textPrimary
-                              : AppColors.disabled,
+                      Expanded(
+                        child: Text(
+                          value != null
+                              ? _format(value!)
+                              : (isEs ? '— no definido —' : '— undefined —'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: value != null
+                                ? AppColors.textPrimary
+                                : AppColors.disabled,
+                          ),
                         ),
                       ),
                     ],
@@ -1499,17 +1539,25 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 20, color: color),
         const SizedBox(width: 10),
-        Text(
-          '$label:',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            '$label:',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(width: 6),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ),
       ],
     );

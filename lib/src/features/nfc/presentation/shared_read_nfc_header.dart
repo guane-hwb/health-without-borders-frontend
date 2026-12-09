@@ -22,6 +22,7 @@ class SharedReadNfcHeader extends StatelessWidget {
     final hasLocale =
         context.dependOnInheritedWidgetOfExactType<AppLocale>() != null;
     final backLabel = hasLocale ? AppStrings.of(context).back : 'Atrás';
+    final isLargeText = MediaQuery.textScalerOf(context).scale(16) > 22;
 
     return Container(
       decoration: const BoxDecoration(
@@ -42,8 +43,8 @@ class SharedReadNfcHeader extends StatelessWidget {
                   onTap: onBack,
                   borderRadius: BorderRadius.circular(10),
                   child: const SizedBox(
-                    width: 40,
-                    height: 40,
+                    width: 48,
+                    height: 48,
                     child: Icon(
                       Icons.arrow_back,
                       color: AppColors.white,
@@ -59,17 +60,21 @@ class SharedReadNfcHeader extends StatelessWidget {
               child: HwbLogo(size: 32, onDark: true),
             ),
           const SizedBox(width: 8),
-          if (onBack != null) const HwbLogo(size: 38, onDark: true),
+          if (onBack != null && !isLargeText)
+            const HwbLogo(size: 38, onDark: true),
           Expanded(
-            child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Text(
                 title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.white,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
@@ -89,7 +94,8 @@ class SharedReadNfcHeader extends StatelessWidget {
                 ),
               ),
             ),
-          if (stepText == null && onBack != null) const SizedBox(width: 48),
+          if (stepText == null && onBack != null && !isLargeText)
+            const SizedBox(width: 48),
           const SizedBox(width: 4),
         ],
       ),

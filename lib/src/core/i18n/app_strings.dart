@@ -83,6 +83,7 @@ class AppStrings {
   String get noAccount => _get('noAccount');
   String get contactAdmin => _get('contactAdmin');
   String get sessionExpired => _get('sessionExpired');
+  String get passwordHint => _get('passwordHint');
 
   // ── Home ────────────────────────────────────────────────────────────────
   String get home => _get('home');
@@ -298,6 +299,11 @@ class AppStrings {
   String get deleteRecordReasonLabel => _get('deleteRecordReasonLabel');
   String get deleteRecordReasonHint => _get('deleteRecordReasonHint');
   String get deleteRecordReasonRequired => _get('deleteRecordReasonRequired');
+  String get syncErrorForbidden => _get('syncErrorForbidden');
+  String get syncErrorValidation => _get('syncErrorValidation');
+  String syncNeedsReview(int n) => _get(
+    n == 1 ? 'syncNeedsReviewOne' : 'syncNeedsReviewMany',
+  ).replaceAll('{n}', '$n');
 
   // ── Brigade ─────────────────────────────────────────────────────────────
   String get brigadeOffline => _get('brigadeOffline');
@@ -760,6 +766,7 @@ class AppStrings {
     'noAccount': '¿No tiene cuenta?',
     'contactAdmin': 'Contacte a su administrador',
     'sessionExpired': 'Sesión expirada. Inicie sesión nuevamente.',
+    'passwordHint': 'Escriba su contraseña',
 
     // Home
     'home': 'Inicio',
@@ -960,6 +967,12 @@ class AppStrings {
         'Indique por qué descarta este registro clínico...',
     'deleteRecordReasonRequired':
         'Debe ingresar un motivo para descartar registros clínicos.',
+    'syncErrorForbidden':
+        'No tiene permisos para enviar este cambio. Pida a un médico o enfermero que lo revise o lo registre.',
+    'syncErrorValidation':
+        'El servidor rechazó este registro por un dato inválido. Ábralo con «Revisar» para verificarlo y comuníquese con soporte si el problema continúa.',
+    'syncNeedsReviewOne': '1 registro necesita revisión',
+    'syncNeedsReviewMany': '{n} registros necesitan revisión',
 
     // Brigade
     'brigadeOffline': 'Modo brigada — Sin conexión',
@@ -1056,11 +1069,11 @@ class AppStrings {
     'adminBrigadeHistorySub': '{n} pacientes sincronizados',
     // Read NFC v2
     'readWristbandTitle': 'Leer dispositivo NFC',
-    'scanGuardianTitle': 'Leer dispositivo NFC del cuidador',
+    'scanGuardianTitle': 'Dispositivo del cuidador',
     'scanPatientHeadline': 'Acerque el dispositivo NFC',
     'scanPatientHint': 'Acerque el dispositivo NFC del paciente',
     'scanGuardianHeadline': 'Acerque el dispositivo NFC del cuidador',
-    'patientWristbandReady': 'dispositivo NFC del paciente leída',
+    'patientWristbandReady': 'Dispositivo del paciente leído',
     'nfcNotAvailableHint': 'NFC no disponible. Use el campo manual debajo.',
     'manualPatientUidLabel': 'Código del dispositivo del paciente',
     'manualPatientUidHint': 'Ej. 04:1A:2C:DE:3F:40:80',
@@ -1438,6 +1451,7 @@ class AppStrings {
     'noAccount': "Don't have an account?",
     'contactAdmin': 'Contact your administrator',
     'sessionExpired': 'Session expired. Please log in again.',
+    'passwordHint': 'Enter your password',
 
     // Home
     'home': 'Home',
@@ -1642,6 +1656,12 @@ class AppStrings {
     'patientsAppearHere': 'Patients will appear here as they are synced',
     'synchronized': 'Synchronized',
     'synchronizing': 'Synchronizing',
+    'syncErrorForbidden':
+        'You do not have permission to send this change. Ask a doctor or nurse to review or register it.',
+    'syncErrorValidation':
+        'The server rejected this record due to invalid data. Open it with "Review" to verify it and contact support if the issue persists.',
+    'syncNeedsReviewOne': '1 record needs review',
+    'syncNeedsReviewMany': '{n} records need review',
 
     // NFC Save Flow
     'putOnWristband': 'Put on the device',
@@ -1735,7 +1755,7 @@ class AppStrings {
 
     // Read NFC v2
     'readWristbandTitle': 'Read device',
-    'scanGuardianTitle': "Read guardian's device",
+    'scanGuardianTitle': 'Guardian device',
     'scanPatientHeadline': 'Tap to scan the device',
     'scanPatientHint': "Hold the device close to the patient's NFC device",
     'scanGuardianHeadline': "Tap to scan the guardian's device",

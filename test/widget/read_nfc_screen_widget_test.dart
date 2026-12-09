@@ -384,7 +384,7 @@ void main() {
     }
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.wifi));
+    await tester.tap(find.byIcon(Icons.nfc));
     await tester.pumpAndSettle();
   }
 
@@ -662,7 +662,7 @@ void main() {
 
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byType(OutlinedButton), findsOneWidget);
-      expect(find.byIcon(Icons.wifi), findsOneWidget);
+      expect(find.byIcon(Icons.nfc), findsOneWidget);
     });
 
     testWidgets(
@@ -736,7 +736,7 @@ void main() {
       await _submitManualGuardian(tester, 'HWB-GUARDIAN-BAD');
 
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
-      expect(find.byIcon(Icons.wifi), findsOneWidget);
+      expect(find.byIcon(Icons.nfc), findsOneWidget);
       expect(
         find.text('No tiene permisos para consultar este paciente.'),
         findsOneWidget,
@@ -853,7 +853,7 @@ void main() {
       await tester.tap(find.byType(OutlinedButton));
       await tester.pump();
 
-      expect(find.byIcon(Icons.wifi), findsOneWidget);
+      expect(find.byIcon(Icons.nfc), findsOneWidget);
       expect(fakeRepo.lastCapturedGuardianUid, isNull);
     });
   });
@@ -874,7 +874,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -900,7 +900,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -924,7 +924,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(fakeRepo.lastCapturedGuardianUid, isNull);
@@ -949,14 +949,14 @@ void main() {
         NfcService.overrideReadDeviceUid = () async =>
             throw NfcNotAvailableException();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
           find.text('NFC no disponible. Use el campo manual debajo.'),
           findsOneWidget,
         );
-        expect(find.byIcon(Icons.wifi), findsOneWidget);
+        expect(find.byIcon(Icons.nfc), findsOneWidget);
       },
     );
 
@@ -977,7 +977,7 @@ void main() {
       NfcService.overrideReadDeviceUid = () async =>
           throw NfcSessionException('Error NFC del tutor.');
 
-      await tester.tap(find.byIcon(Icons.wifi));
+      await tester.tap(find.byIcon(Icons.nfc));
       await tester.pumpAndSettle();
 
       expect(
@@ -1002,7 +1002,7 @@ void main() {
 
         NfcService.overrideReadDeviceUid = () async => 'HWB-GUARDIAN-NFC-01';
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(fakeRepo.lastCapturedGuardianUid, 'HWB-GUARDIAN-NFC-01');
@@ -1029,7 +1029,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(fakeRepo.lastCapturedGuardianUid, isNull);
@@ -1059,7 +1059,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(TextField), findsOneWidget);
-        expect(find.byIcon(Icons.wifi), findsOneWidget);
+        expect(find.byIcon(Icons.nfc), findsOneWidget);
         expect(find.byIcon(Icons.check_circle), findsNothing);
       },
     );
@@ -1098,7 +1098,7 @@ void main() {
         expect(find.text('Acerque el dispositivo NFC'), findsOneWidget);
 
         // Another emergency access reads the patient device again first.
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
         await confirmEmergencyAccess();
 
@@ -1163,7 +1163,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.textContaining('su sesión expiró'), findsOneWidget);
@@ -1194,7 +1194,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         verify(
@@ -1230,7 +1230,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.textContaining('dispositivo del cuidador'), findsOneWidget);
@@ -1257,7 +1257,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
@@ -1281,7 +1281,7 @@ void main() {
         await reachOfflineGate(tester, triage: makeTriage());
 
         expect(find.text('Acceso de emergencia'), findsNothing);
-        expect(find.byIcon(Icons.wifi), findsNothing);
+        expect(find.byIcon(Icons.nfc), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1315,7 +1315,7 @@ void main() {
             keyVersion: 4,
           );
 
-      await tester.tap(find.byIcon(Icons.wifi));
+      await tester.tap(find.byIcon(Icons.nfc));
       await tester.pumpAndSettle();
 
       expect(find.byType(PatientProfileScreen), findsOneWidget);
@@ -1325,7 +1325,7 @@ void main() {
 
       expect(profileScreen.patient.patientId, equals('p-minor-01'));
       expect(profileScreen.patient.patientInfo.firstName, equals('Ana'));
-      expect(find.byIcon(Icons.wifi), findsNothing);
+      expect(find.byIcon(Icons.nfc), findsNothing);
     });
 
     testWidgets(
@@ -1337,7 +1337,7 @@ void main() {
         fakeAuth.nfcKey = null;
         fakeAuth.isSessionExpiredFlag = true;
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.textContaining('sesión expiró'), findsOneWidget);
@@ -1353,7 +1353,7 @@ void main() {
         fakeAuth.nfcKey = null;
         fakeAuth.isSessionExpiredFlag = false;
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -1379,7 +1379,7 @@ void main() {
               guardianRecord: <String, dynamic>{'patientId': 'x'},
             );
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -1415,7 +1415,7 @@ void main() {
               kind: HwbChipKind.triage,
             );
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.textContaining('vacío o no se pudo leer'), findsOneWidget);
@@ -1433,7 +1433,7 @@ void main() {
               throw NfcNotAvailableException();
             };
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.byIcon(Icons.error_outline), findsOneWidget);
@@ -1451,7 +1451,7 @@ void main() {
               throw NfcSessionException('mensaje de sesión simulado');
             };
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -1472,7 +1472,7 @@ void main() {
               throw StateError('boom');
             };
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -1549,7 +1549,7 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(find.byIcon(Icons.wifi));
+          await tester.tap(find.byIcon(Icons.nfc));
           await tester.pumpAndSettle();
 
           expect(
@@ -1594,7 +1594,7 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(find.byIcon(Icons.wifi));
+          await tester.tap(find.byIcon(Icons.nfc));
           await tester.pumpAndSettle();
 
           await tester.tap(find.text('Acceso de emergencia'));
@@ -1656,7 +1656,7 @@ void main() {
           );
           await tester.pump();
 
-          await tester.tap(find.byIcon(Icons.wifi));
+          await tester.tap(find.byIcon(Icons.nfc));
           await tester.pumpAndSettle();
 
           await tester.tap(find.text('Acceso de emergencia'));
@@ -1727,7 +1727,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         verify(
@@ -1759,13 +1759,13 @@ void main() {
         ReadNfcScreen.overrideReadHwbChip = null;
         ReadNfcScreen.payloadServiceFactory = (_) => service;
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         verify(
           () => service.readHwbChip(alertMessage: any(named: 'alertMessage')),
         ).called(1);
-        expect(find.byIcon(Icons.wifi), findsNothing);
+        expect(find.byIcon(Icons.nfc), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1812,14 +1812,14 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         await _submitManualGuardian(tester, 'HWB-GUARDIAN-01');
 
         expect(
           find.text(
-            'No se ha registrado el UID del paciente. Vuelva al paso 1.',
+            'No se ha leído el dispositivo del paciente. Vuelva al paso 1.',
           ),
           findsOneWidget,
         );
@@ -1845,7 +1845,7 @@ void main() {
             kind: HwbChipKind.guardian,
             guardianRecord: copy,
           );
-      await tester.tap(find.byIcon(Icons.wifi));
+      await tester.tap(find.byIcon(Icons.nfc));
       await tester.pumpAndSettle();
       return tester.widget<PatientProfileScreen>(
         find.byType(PatientProfileScreen),
@@ -2000,7 +2000,7 @@ void main() {
             kind: HwbChipKind.guardian,
             guardianRecord: <String, dynamic>{'patientId': 'p-minor-01'},
           );
-      await tester.tap(find.byIcon(Icons.wifi));
+      await tester.tap(find.byIcon(Icons.nfc));
       await tester.pumpAndSettle();
 
       expect(find.text(retiredMessage), findsOneWidget);
@@ -2080,7 +2080,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(uidFallbackCalls, 0);
@@ -2109,7 +2109,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(
@@ -2159,7 +2159,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pump();
 
         expect(find.text('Buscando señal NFC...'), findsOneWidget);
@@ -2225,10 +2225,49 @@ void main() {
 
         expect(find.byType(TextField), findsNothing);
 
-        await tester.tap(find.byIcon(Icons.wifi));
+        await tester.tap(find.byIcon(Icons.nfc));
         await tester.pumpAndSettle();
 
         expect(find.byType(TextField), findsOneWidget);
+      },
+    );
+  });
+
+  group('ReadNfcScreen — contexto del paso 2 en línea', () {
+    testWidgets(
+      'paso 2 en línea nombra al menor cuando el chip trae triaje y ofrece buscar paciente',
+      (tester) async {
+        fakeAuth.nfcKey = 'secret-key';
+        fakeRepo.throw403ForGuardian = true;
+        ReadNfcScreen.overrideReadHwbChip =
+            ({required String alertMessage}) async => HwbChipReadResult(
+              uid: 'HWB-MENOR-05',
+              kind: HwbChipKind.triage,
+              triage: makeTriage(minor: true),
+            );
+
+        await tester.pumpWidget(
+          _buildTestableWidget(
+            child: const ReadNfcScreen(),
+            repo: fakeRepo,
+            authRepo: fakeAuth,
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byIcon(Icons.nfc));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('Ana Gómez es menor de edad.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            '¿El acudiente no tiene su dispositivo NFC? Buscar paciente',
+          ),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -2270,6 +2309,6 @@ Future<void> _reachOfflineGateWith(
   await tester.pumpWidget(app);
   await tester.pump();
 
-  await tester.tap(find.byIcon(Icons.wifi));
+  await tester.tap(find.byIcon(Icons.nfc));
   await tester.pumpAndSettle();
 }

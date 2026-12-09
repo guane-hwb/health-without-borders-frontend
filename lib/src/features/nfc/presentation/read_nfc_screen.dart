@@ -27,6 +27,7 @@ import '../../../core/nfc/nfc_triage_payload.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
+import 'loss_of_wristband_screen.dart';
 import 'profile/patient_profile_screen.dart';
 import 'shared_read_nfc_header.dart';
 
@@ -59,6 +60,7 @@ class ReadNfcScreen extends StatefulWidget {
 class _ReadNfcScreenState extends State<ReadNfcScreen> {
   bool _step2 = false;
 
+  TriageSummary? _onlineTriage;
   TriageSummary? _offlineTriage;
   bool _offlineGuardianRequired = false;
   bool _scanning = false;
@@ -239,6 +241,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         setState(() {
           _scanning = false;
           _step2 = true;
+          _onlineTriage = chip?.triage;
           _errorMessage = null;
         });
       } else {
@@ -372,10 +375,6 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         return;
       }
 
-      // The guardian is verified (listed by the patient device), but the copy
-      // on the guardian device is only this patient's if it names the patient
-      // device that was scanned. Otherwise it is another minor's, or out of
-      // date: show the patient device's data, read-only.
       final String patientUid = _patientDeviceUid ?? '';
       final PatientFullRecord copy = NfcGuardianPayload.reconstructFromGuardian(
         chip.guardianRecord!,
@@ -453,15 +452,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         : 'This device was retired ($reasonLabel) and no longer belongs to HWB.';
   }
 
-  /// A 410 from the server: the device is refused offline from now on too,
-  /// without waiting for the next sync to bring it.
   Future<void> _rememberRetired(String uid) =>
       AppScope.of(context).localDatabase.markDevicesRetired(<String>[uid]);
 
-  /// Offline, a retired device is refused as the server would (it answers 410
-  /// online). True when it was refused. A retired patient device also ends
-  /// the guardian step; a retired guardian device does not, so the new one
-  /// (or emergency access) can still be used.
   Future<bool> _refuseIfRetired(
     String uid, {
     required bool patientDevice,
@@ -484,8 +477,6 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     return true;
   }
 
-  /// Without a downloaded list, a retired device cannot be told apart
-  /// offline: the record opens, with a warning.
   Future<void> _warnIfRetiredListMissing() async {
     final String? syncedAt = await AppScope.of(
       context,
@@ -572,7 +563,9 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       ),
       (
         'card_unreadable',
-        isEs ? 'Tarjeta del cuidador ilegible' : 'Guardian card unreadable',
+        isEs
+            ? 'Dispositivo del cuidador ilegible'
+            : 'Guardian device unreadable',
       ),
       ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
     ];
@@ -595,8 +588,8 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               children: [
                 Text(
                   isEs
-                      ? 'Ingresar el UID del cuidador sin escanear su tarjeta queda registrado como acceso excepcional. Seleccione el motivo:'
-                      : 'Entering the guardian UID without scanning the card is logged as exceptional access. Select a reason:',
+                      ? 'Ingresar el UID del cuidador sin escanear su dispositivo queda registrado como acceso excepcional. Seleccione el motivo:'
+                      : 'Entering the guardian UID without scanning the device is logged as exceptional access. Select a reason:',
                 ),
                 const SizedBox(height: 12),
                 for (final (code, label) in options)
@@ -678,10 +671,12 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
   Future<void> _submitGuardian(String guardianUid) async {
     if (_patientDeviceUid == null || _patientDeviceUid!.isEmpty) {
+      final isEs = AppStrings.of(context).isEs;
       setState(() {
         _scanning = false;
-        _errorMessage =
-            'No se ha registrado el UID del paciente. Vuelva al paso 1.';
+        _errorMessage = isEs
+            ? 'No se ha leído el dispositivo del paciente. Vuelva al paso 1.'
+            : 'Patient device has not been read. Return to step 1.';
       });
       return;
     }
@@ -752,20 +747,15 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         ),
       ),
     );
-    // Back from the profile (in the app, by the system back: the profile's
-    // own arrow pops to the home screen), the read is over.
     if (mounted) _resetToStep1(keepPatientUid: false);
   }
 
   void _backToStep1() => _resetToStep1(keepPatientUid: true);
 
-  /// Back to step 1, reading the patient device: nothing is left of the read
-  /// before, neither the guardian step nor a minor's offline guardian gate
-  /// (which would come back without its patient device UID). With
-  /// [keepPatientUid], the UID typed in the form stays, to send it again.
   void _resetToStep1({required bool keepPatientUid}) {
     setState(() {
       _step2 = false;
+      _onlineTriage = null;
       _offlineTriage = null;
       _offlineGuardianRequired = false;
       _patientDeviceUid = null;
@@ -924,7 +914,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             scanning: _scanning,
             onTap: _scanning ? null : _scanGuardianOffline,
             color: AppColors.accent,
-            iconColor: AppColors.textPrimary,
+            iconColor: AppColors.white,
           ),
           const SizedBox(height: 28),
           Text(
@@ -1007,6 +997,21 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   }
 
   Widget _buildGuardianStep(AppStrings s) {
+    final isEs = s.isEs;
+    final triage = _onlineTriage;
+    final name = triage == null
+        ? ''
+        : '${triage.firstName} ${triage.lastName}'.trim();
+    final subtitle = _scanning
+        ? s.nfcScanningHint
+        : (name.isNotEmpty
+              ? (isEs
+                    ? '$name es menor de edad. Para ver su historia, acerque el dispositivo del acudiente.'
+                    : '$name is a minor. Hold the guardian device near the device to view the record.')
+              : (isEs
+                    ? 'Este paciente es menor de edad. Para ver su historia, acerque el dispositivo del acudiente.'
+                    : 'This patient is a minor. Hold the guardian device near the device to view the record.'));
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       child: Column(
@@ -1026,9 +1031,14 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
                   size: 14,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  s.patientWristbandReady,
-                  style: const TextStyle(color: AppColors.white, fontSize: 12),
+                Flexible(
+                  child: Text(
+                    s.patientWristbandReady,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 12,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -1038,7 +1048,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             scanning: _scanning,
             onTap: _scanning ? null : _scanGuardian,
             color: AppColors.accent,
-            iconColor: AppColors.textPrimary,
+            iconColor: AppColors.white,
           ),
           const SizedBox(height: 28),
           Text(
@@ -1050,20 +1060,17 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (_scanning) ...[
-            const SizedBox(height: 6),
-            Text(
-              s.nfcScanningHint,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.white,
-                fontSize: 13,
-                height: 1.4,
-              ),
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.white,
+              fontSize: 13,
+              height: 1.4,
             ),
-            _buildCancelButton(s),
-          ],
-          const SizedBox(height: 6),
+          ),
+          if (_scanning) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),
@@ -1080,6 +1087,33 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             onToggle: () =>
                 setState(() => _manualPanelExpanded = !_manualPanelExpanded),
             onSubmit: _scanning ? null : _submitGuardianFromForm,
+          ),
+
+          const SizedBox(height: 16),
+          TextButton.icon(
+            onPressed: _scanning
+                ? null
+                : () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LossOfWristbandScreen(),
+                      ),
+                    );
+                  },
+            icon: const Icon(Icons.search, size: 18, color: AppColors.white),
+            label: Text(
+              isEs
+                  ? '¿El acudiente no tiene su dispositivo NFC? Buscar paciente'
+                  : 'Guardian does not have their NFC device? Search patient',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+                decorationColor: AppColors.white,
+              ),
+            ),
           ),
         ],
       ),
@@ -1153,7 +1187,7 @@ class _NfcButton extends StatelessWidget {
                         ),
                       ),
                     )
-                  : Icon(Icons.wifi, size: 50, color: iconColor),
+                  : Icon(Icons.nfc, size: 50, color: iconColor),
             ),
           ],
         ),
@@ -1247,6 +1281,7 @@ class _ManualUidPanel extends StatelessWidget {
                         fontFamily: 'monospace',
                       ),
                       decoration: InputDecoration(
+                        constraints: const BoxConstraints(minHeight: 48),
                         hintText: hint,
                         hintStyle: TextStyle(
                           color: Colors.white.withValues(alpha: 0.65),
@@ -1277,12 +1312,18 @@ class _ManualUidPanel extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: double.infinity,
+                      minHeight: 48,
+                    ),
                     child: OutlinedButton(
                       onPressed: onSubmit,
                       style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -1290,6 +1331,7 @@ class _ManualUidPanel extends StatelessWidget {
                       ),
                       child: Text(
                         AppStrings.of(context).useManualUid,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.white,
                           fontSize: 13,

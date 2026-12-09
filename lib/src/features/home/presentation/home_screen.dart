@@ -743,10 +743,10 @@ class _SyncCardState extends State<_SyncCard> {
 
     final String queue = switch ((_pendingCount, _blockedCount)) {
       (0, 0) => s.actionPendingSyncEmpty,
-      (0, _) => '$_blockedCount requieren intervención',
+      (0, _) => s.syncNeedsReview(_blockedCount),
       (_, 0) => s.actionPendingSyncCount(_pendingCount),
       _ =>
-        '${s.actionPendingSyncCount(_pendingCount)} · $_blockedCount requieren intervención',
+        '${s.actionPendingSyncCount(_pendingCount)} · ${s.syncNeedsReview(_blockedCount)}',
     };
     final String subtitle = switch (_noticeCount) {
       0 => queue,

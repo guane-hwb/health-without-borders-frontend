@@ -114,6 +114,7 @@ class LabeledTextField extends StatelessWidget {
             onChanged: onChanged,
             style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
             decoration: InputDecoration(
+              constraints: const BoxConstraints(minHeight: 48),
               hintText: hint,
               counterText: '',
               hintStyle: const TextStyle(
@@ -289,6 +290,7 @@ class LabeledDateField extends StatelessWidget {
             onTap: () => _pick(context),
             borderRadius: BorderRadius.circular(10),
             child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
                 color: AppColors.white,
@@ -361,6 +363,10 @@ class ChipSelector<T> extends StatelessWidget {
               child: GestureDetector(
                 onTap: () => onChanged(e.key),
                 child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 8,
@@ -373,12 +379,16 @@ class ChipSelector<T> extends StatelessWidget {
                       width: 1.5,
                     ),
                   ),
-                  child: Text(
-                    e.value,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: sel ? AppColors.white : AppColors.textPrimary,
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      e.value,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: sel ? AppColors.white : AppColors.textPrimary,
+                      ),
                     ),
                   ),
                 ),
