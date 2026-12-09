@@ -235,9 +235,19 @@ class NfcPayloadService {
       ? buildExternalRecord(_writeType(kind), encrypted)
       : buildMimeRecord(_writeType(kind), encrypted);
 
+  /// Writes the triage payload to the patient device.
+  ///
+  /// With [newDevice] (registration, reassignment) the chip is about to
+  /// become this patient's device, so it must be blank: one that holds a
+  /// guardian copy, another patient's triage, or HWB data no key in the ring
+  /// can open is refused with [NfcDeviceInUseException] before anything is
+  /// written. A triage of the same person (a retried registration) is let
+  /// through. Without it (rewriting the patient's own device) nothing is
+  /// checked: a chip on a revoked key version must still be rewritten.
   Future<NfcWriteResult> writeTriagePayload(
     Map<String, dynamic> triagePayload, {
     String? expectedUid,
+    bool newDevice = false,
     Duration timeout = NfcSessionManager.defaultTimeout,
     NfcCancelToken? cancel,
     String? alertMessage,
@@ -246,6 +256,7 @@ class NfcPayloadService {
       triagePayload,
       kind: NfcPayloadKind.triage,
       expectedUid: expectedUid,
+      newDevice: newDevice,
       timeout: timeout,
       cancel: cancel,
       alertMessage: alertMessage,
@@ -290,11 +301,15 @@ class NfcPayloadService {
   /// Each minor has a guardian device of their own: it holds one copy, and
   /// offline it opens that copy. With [patientId], a chip that holds another
   /// patient's copy, or is a patient device, is refused with
-  /// [NfcDeviceInUseException] before anything is written.
+  /// [NfcDeviceInUseException] before anything is written. With [newDevice]
+  /// too (registration, reassignment), so is a chip with HWB data no key in
+  /// the ring can open; rewriting the patient's own device lets that through,
+  /// so a chip on a revoked key version can still be rewritten.
   Future<NfcWriteResult> writeGuardianRecord({
     required GuardianFitBuilder buildFit,
     String? expectedUid,
     String? patientId,
+    bool newDevice = false,
     Duration timeout = NfcSessionManager.defaultTimeout,
     NfcCancelToken? cancel,
     String? alertMessage,
@@ -321,7 +336,11 @@ class NfcPayloadService {
           throw NfcWriteException('Chip is read-only or locked');
         }
         if (patientId != null) {
-          await _refuseAnotherPatientsDevice(tag, uid, patientId);
+          await _refuseAnotherPatientsDevice(
+            tag,
+            patientId,
+            newDevice: newDevice,
+          );
         }
 
         // The record overhead comes out of maxSize; see
@@ -379,6 +398,7 @@ class NfcPayloadService {
     Map<String, dynamic> payload, {
     required NfcPayloadKind kind,
     String? expectedUid,
+    bool newDevice = false,
     Duration timeout = NfcSessionManager.defaultTimeout,
     NfcCancelToken? cancel,
     String? alertMessage,
@@ -417,6 +437,10 @@ class NfcPayloadService {
 
         if (!ndef.isWritable) {
           throw NfcWriteException('Chip is read-only or locked');
+        }
+
+        if (newDevice && kind == NfcPayloadKind.triage) {
+          await _refuseOccupiedPatientDevice(tag, payload);
         }
 
         final Uint8List encrypted =
@@ -535,7 +559,9 @@ class NfcPayloadService {
   /// Returns the UID plus whichever payload was found, decoded and ready to
   /// reconstruct a record. If both records are present the guardian one wins
   /// (it is a superset). Returns [HwbChipKind.none] for a blank or non-HWB
-  /// chip (the UID is still populated when readable). Used for offline reads.
+  /// chip (the UID is still populated when readable), and
+  /// [HwbChipKind.unreadable] for an HWB record no key in the ring opens.
+  /// Used for offline reads and to check a device is blank.
   Future<HwbChipReadResult> readHwbChip({
     Duration timeout = NfcSessionManager.defaultTimeout,
     NfcCancelToken? cancel,
@@ -549,7 +575,9 @@ class NfcPayloadService {
           final decoded = await _readPayload(tag, NfcPayloadKind.guardian);
           return HwbChipReadResult(
             uid: uid,
-            kind: decoded != null ? HwbChipKind.guardian : HwbChipKind.none,
+            kind: decoded != null
+                ? HwbChipKind.guardian
+                : HwbChipKind.unreadable,
             guardianRecord: decoded?.data,
             keyVersion: decoded?.keyVersion,
             hadHeader: decoded?.hadHeader,
@@ -563,7 +591,7 @@ class NfcPayloadService {
               : null;
           return HwbChipReadResult(
             uid: uid,
-            kind: triage != null ? HwbChipKind.triage : HwbChipKind.none,
+            kind: triage != null ? HwbChipKind.triage : HwbChipKind.unreadable,
             triage: triage,
             keyVersion: decoded?.keyVersion,
             hadHeader: decoded?.hadHeader,
@@ -582,27 +610,75 @@ class NfcPayloadService {
 
   /// Throws [NfcDeviceInUseException] when [tag] is a patient device, or a
   /// guardian device holding the copy of a patient other than [patientId].
-  /// A blank chip, this patient's own copy, or data no key in the ring can
-  /// open (nothing to compare) is let through.
+  /// A blank chip and this patient's own copy are let through. Data no key in
+  /// the ring can open (nothing to compare) is refused for a [newDevice] and
+  /// let through otherwise.
   Future<void> _refuseAnotherPatientsDevice(
     HwbTag tag,
-    String uid,
-    String patientId,
-  ) async {
+    String patientId, {
+    required bool newDevice,
+  }) async {
     if (_holds(tag, NfcPayloadKind.guardian)) {
       final decoded = await _readPayload(tag, NfcPayloadKind.guardian);
-      final String? owner = decoded == null
-          ? null
-          : guardianCopyPatientId(decoded.data);
+      if (decoded == null) {
+        if (newDevice) {
+          throw NfcDeviceInUseException(patientDevice: false, unreadable: true);
+        }
+        return;
+      }
+      final String? owner = guardianCopyPatientId(decoded.data);
       if (owner != null && owner.isNotEmpty && owner != patientId) {
         throw NfcDeviceInUseException(patientDevice: false);
       }
       return;
     }
-    if (_holds(tag, NfcPayloadKind.triage) &&
-        await _readPayload(tag, NfcPayloadKind.triage) != null) {
+    if (_holds(tag, NfcPayloadKind.triage)) {
+      if (await _readPayload(tag, NfcPayloadKind.triage) != null) {
+        throw NfcDeviceInUseException(patientDevice: true);
+      }
+      if (newDevice) {
+        throw NfcDeviceInUseException(patientDevice: true, unreadable: true);
+      }
+    }
+  }
+
+  /// Throws [NfcDeviceInUseException] unless [tag] can become the patient
+  /// device carrying [payload]: blank, or already holding a triage of the
+  /// same person (a retried registration). A guardian copy, another person's
+  /// triage, or HWB data no key in the ring can open is refused.
+  Future<void> _refuseOccupiedPatientDevice(
+    HwbTag tag,
+    Map<String, dynamic> payload,
+  ) async {
+    if (_holds(tag, NfcPayloadKind.guardian)) {
+      final decoded = await _readPayload(tag, NfcPayloadKind.guardian);
+      throw NfcDeviceInUseException(
+        patientDevice: false,
+        unreadable: decoded == null,
+      );
+    }
+    if (!_holds(tag, NfcPayloadKind.triage)) return;
+    final decoded = await _readPayload(tag, NfcPayloadKind.triage);
+    if (decoded == null) {
+      throw NfcDeviceInUseException(patientDevice: true, unreadable: true);
+    }
+    if (!sameTriagePerson(decoded.data, payload)) {
       throw NfcDeviceInUseException(patientDevice: true);
     }
+  }
+
+  /// Whether two triage payloads describe the same person: same names, date
+  /// of birth and document. Each is in every triage payload, and a retried
+  /// registration writes the same values again.
+  static bool sameTriagePerson(Map<String, dynamic> a, Map<String, dynamic> b) {
+    String field(Map<String, dynamic> m, String key) {
+      final String value = (m[key] ?? '').toString().trim().toLowerCase();
+      // Format 2 stores the date alone; compare the day, not a time.
+      return key == 'dob' && value.length > 10 ? value.substring(0, 10) : value;
+    }
+
+    const List<String> keys = <String>['fn', 'ln', 'dob', 'docT', 'docN'];
+    return keys.every((String k) => field(a, k) == field(b, k));
   }
 
   /// The `patientId` of a decoded guardian copy, aliased or not.
@@ -692,7 +768,11 @@ class NfcReadResult {
 }
 
 /// Which HWB payload a chip carries.
-enum HwbChipKind { none, triage, guardian }
+///
+/// [unreadable]: the chip has an HWB record, but no key in the ring opens it
+/// (a revoked key version, another environment's key, a damaged or copied
+/// chip). It is not blank: it may be another patient's device.
+enum HwbChipKind { none, triage, guardian, unreadable }
 
 /// Result of reading an HWB chip with [NfcPayloadService.readHwbChip].
 ///
@@ -786,15 +866,27 @@ class NfcUidMismatchException implements Exception {
 /// another patient: a patient device, or the guardian device of another minor.
 /// Every minor needs a guardian device of their own.
 class NfcDeviceInUseException implements Exception {
-  NfcDeviceInUseException({required this.patientDevice});
+  NfcDeviceInUseException({
+    required this.patientDevice,
+    this.unreadable = false,
+  });
 
   /// True for a patient device; false for another minor's guardian device.
   final bool patientDevice;
 
+  /// The chip holds HWB data no key in the ring can open, so whose it is
+  /// cannot be told.
+  final bool unreadable;
+
   @override
-  String toString() => patientDevice
-      ? 'The chip is a patient device.'
-      : "The chip holds another patient's guardian copy.";
+  String toString() {
+    if (unreadable) {
+      return 'The chip holds HWB data no key in the ring can open.';
+    }
+    return patientDevice
+        ? 'The chip is a patient device.'
+        : "The chip holds another patient's guardian copy.";
+  }
 }
 
 class NfcReadException implements Exception {

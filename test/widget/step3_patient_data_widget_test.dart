@@ -213,6 +213,33 @@ void main() {
       expect(find.text('AA:11:BB:22'), findsOneWidget);
     });
 
+    testWidgets('a refused device (readDevice returns null) leaves the UID '
+        'empty', (tester) async {
+      final draft = RegisterDraft();
+      int reads = 0;
+      await tester.pumpWidget(
+        _wrap(
+          Step3PatientData(
+            draft: draft,
+            onBack: () {},
+            onContinue: () {},
+            readDevice: () async {
+              reads++;
+              return null;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(_scanButton);
+      await tester.pumpAndSettle();
+
+      expect(reads, 1);
+      expect(draft.deviceUid, isNull);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
     testWidgets('NfcNotAvailableException shows the localized message', (
       tester,
     ) async {

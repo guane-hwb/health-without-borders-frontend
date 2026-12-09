@@ -204,7 +204,7 @@ jobs:
   # ── iOS (opcional: se activa con la variable de repositorio IOS_RELEASE_ENABLED=true) ──
   build-ios:
     name: Build iOS (IPA)
-    if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
+    # if: ${{ vars.IOS_RELEASE_ENABLED == 'true' }}
     needs: [prepare, verify]
     runs-on: macos-15
     env:

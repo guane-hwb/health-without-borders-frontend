@@ -247,6 +247,13 @@ Future<PatientFullRecord?> executeReassignOne({
   );
   if (!readOk || newUid == null || newUid!.trim().isEmpty) return null;
 
+  if (kind == HwbChipKind.unreadable) {
+    showSnack(
+      deviceInUseMessage(isEs: isEs, patientDevice: false, unreadable: true),
+      error: true,
+    );
+    return null;
+  }
   if (kind != HwbChipKind.none) {
     showSnack(
       isEs
@@ -308,12 +315,14 @@ Future<PatientFullRecord?> executeReassignOne({
         await service.writeTriagePayload(
           NfcTriagePayload.buildPatientPayload(record: updated),
           expectedUid: normalizedNew,
+          newDevice: true,
         );
       } else {
         await service.writeGuardianRecord(
           buildFit: guardianFitBuilder(record: updated, codec: codec),
           expectedUid: normalizedNew,
           patientId: updated.patientId,
+          newDevice: true,
         );
       }
     },

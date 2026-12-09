@@ -833,6 +833,48 @@ void main() {
       expect(find.byType(PatientProfileScreen), findsOneWidget);
       _resetScreenSize(tester);
     });
+
+    testWidgets('el motivo del menor dice «dispositivo», nunca «pulsera» ni '
+        '«tarjeta», y conserva su código', (tester) async {
+      _setMobileScreenSize(tester);
+      final repo = _FakePatientRepository()..result = _fakePatientRecord();
+
+      await tester.pumpWidget(
+        _wrap(const LossOfWristbandScreen(), patientRepo: repo),
+      );
+      await tester.pump();
+
+      final textFields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      await tester.enterText(find.byWidget(textFields[0]), '123456');
+      await tester.enterText(find.byWidget(textFields[1]), 'Ana María');
+      await tester.enterText(find.byWidget(textFields[2]), 'García Pérez');
+      await tester.pump();
+
+      await tester.tap(find.text('YYYY-MM-DD'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('sin su dispositivo del cuidador'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ulsera'), findsNothing);
+      expect(find.textContaining('arjeta'), findsNothing);
+
+      await tester.tap(find.text('Dispositivo NFC perdido o dañado'));
+      await tester.pump();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastAccessReason, 'lost_wristband');
+      _resetScreenSize(tester);
+    });
   });
 }
 

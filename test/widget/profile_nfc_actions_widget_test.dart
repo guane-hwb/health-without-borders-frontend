@@ -62,16 +62,20 @@ class _FakeNfcService extends Fake implements NfcPayloadService {
   final List<Map<String, dynamic>> triagePayloads = <Map<String, dynamic>>[];
   final List<String?> guardianUids = <String?>[];
   final List<String?> guardianPatientIds = <String?>[];
+  final List<bool> triageNewDevice = <bool>[];
+  final List<bool> guardianNewDevice = <bool>[];
 
   @override
   Future<NfcWriteResult> writeTriagePayload(
     Map<String, dynamic> triagePayload, {
     String? expectedUid,
+    bool newDevice = false,
     Duration timeout = const Duration(seconds: 20),
     NfcCancelToken? cancel,
     String? alertMessage,
   }) async {
     triageUids.add(expectedUid);
+    triageNewDevice.add(newDevice);
     triagePayloads.add(triagePayload);
     if (writeError != null) throw writeError!;
     return const NfcWriteResult(
@@ -87,11 +91,13 @@ class _FakeNfcService extends Fake implements NfcPayloadService {
     required GuardianFitBuilder buildFit,
     String? expectedUid,
     String? patientId,
+    bool newDevice = false,
     Duration timeout = const Duration(seconds: 20),
     NfcCancelToken? cancel,
     String? alertMessage,
   }) async {
     guardianUids.add(expectedUid);
+    guardianNewDevice.add(newDevice);
     guardianPatientIds.add(patientId);
     if (writeError != null) throw writeError!;
     return NfcWriteResult(
@@ -729,6 +735,10 @@ void main() {
       expect(service.triageUids, <String?>['P-123']);
       expect(service.guardianUids, <String?>['G1-123']);
       expect(service.guardianPatientIds, <String?>['patient-uuid']);
+      // Reescribe los dispositivos propios: un chip en una versión de llave
+      // revocada todavía tiene que poder grabarse.
+      expect(service.triageNewDevice, <bool>[false]);
+      expect(service.guardianNewDevice, <bool>[false]);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -865,6 +875,7 @@ void main() {
       expect(done, isTrue);
       expect(service.reads, 1);
       expect(service.triageUids, <String?>['NEW-UID']);
+      expect(service.triageNewDevice, <bool>[true]);
       expect(service.guardianUids, isEmpty);
       expect(result?.deviceUid, 'NEW-UID');
       expect(result?.guardianInfo.deviceUid, 'G1-123');
@@ -894,6 +905,7 @@ void main() {
       expect(done, isTrue);
       expect(service.guardianUids, <String?>['NEW-UID']);
       expect(service.guardianPatientIds, <String?>['patient-uuid']);
+      expect(service.guardianNewDevice, <bool>[true]);
       expect(service.triageUids, isEmpty);
       expect(result?.guardianInfo.deviceUid, 'NEW-UID');
       expect(result?.deviceUid, 'P-123');
@@ -989,6 +1001,43 @@ void main() {
       expect(service.triageUids, isEmpty);
       expect(service.guardianUids, isEmpty);
     });
+
+    for (final String locale in <String>['es', 'en']) {
+      testWidgets('rechaza un chip con datos que no se pueden leer ($locale)', (
+        tester,
+      ) async {
+        final service = _FakeNfcService(
+          readResult: const HwbChipReadResult(
+            uid: 'OLD-KEY-1',
+            kind: HwbChipKind.unreadable,
+          ),
+        );
+        final messages = <String>[];
+        PatientFullRecord? result = _createRecord();
+
+        await pumpReassign(
+          tester,
+          target: ReassignTarget.guardian1,
+          record: _createRecord(),
+          service: service,
+          messages: messages,
+          errors: <bool>[],
+          isEs: locale == 'es',
+          onDone: (r) => result = r,
+        );
+        await finishSheet(tester, start: locale == 'es' ? 'Empezar' : 'Start');
+
+        expect(result, isNull);
+        expect(messages, <String>[
+          locale == 'es'
+              ? 'Este dispositivo tiene datos que este teléfono no puede leer: '
+                    'puede ser de otro paciente. Use uno en blanco.'
+              : 'This device holds data this phone cannot read: it may '
+                    'belong to another patient. Use a blank one.',
+        ]);
+        expect(service.guardianUids, isEmpty);
+      });
+    }
 
     testWidgets('rechaza un chip que ya está en uso (EN)', (tester) async {
       final service = _FakeNfcService(

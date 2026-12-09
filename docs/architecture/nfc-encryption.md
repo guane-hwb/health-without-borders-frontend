@@ -36,7 +36,18 @@ A guardian device holds the bounded record of **one** patient, so every minor
 needs a guardian device of their own. `writeGuardianRecord(patientId: ...)`
 refuses a chip that is a patient device or holds another patient's copy
 (`NfcDeviceInUseException`); registration checks the same when the guardian
-device is scanned. Offline, the reader uses the guardian copy only when its
+device is scanned.
+
+A device about to become a patient's (registration and reassignment, both
+devices) must be blank. `readHwbChip` tells a blank chip (`HwbChipKind.none`)
+from one with an HWB record no key in the ring opens (`unreadable`: a revoked
+key version, another environment's key, a copied or damaged chip), and both
+the scan and the write (`newDevice: true`) refuse anything but blank: another
+patient's triage, a guardian copy, or unreadable data. A triage of the same
+person (names, date of birth and document) is let through, so an interrupted
+registration can be written again. Rewriting a patient's own devices does not
+check: a chip on a revoked key version must still be rewritten, which is how it
+moves to the current key. Offline, the reader uses the guardian copy only when its
 `device_uid` is the patient device just scanned; otherwise it shows the triage,
 read-only.
 
