@@ -699,6 +699,16 @@ class AppStrings {
       _get('statsComparedTo').replaceAll('{from}', from).replaceAll('{to}', to);
   String statsGeneratedAt(String time) =>
       _get('statsGeneratedAt').replaceAll('{time}', time);
+  String statsLessThan(int threshold) =>
+      _get('statsLessThan').replaceAll('{k}', '$threshold');
+  String statsTrendSuppressed(int threshold) =>
+      _get('statsTrendSuppressed').replaceAll('{k}', '$threshold');
+  String statsSmallCellNote(int threshold) => _get(
+    'statsSmallCellNote',
+  ).replaceAll('{max}', '${threshold - 1}').replaceAll('{k}', '$threshold');
+  String get statsOthers => _get('statsOthers');
+  String get statsDownloadCsv => _get('statsDownloadCsv');
+  String get statsCsvFailed => _get('statsCsvFailed');
   String get passwordTooShort8 => _get('passwordTooShort8');
 
   String get offlineModeBadge => _get('offlineModeBadge');
@@ -1361,6 +1371,13 @@ class AppStrings {
         'Esta acción eliminará permanentemente la organización {name} y todos sus datos asociados.',
     'statsComparedTo': 'Comparado con {from} – {to}',
     'statsGeneratedAt': 'Generado el {time}',
+    'statsLessThan': 'menos de {k}',
+    'statsTrendSuppressed': '— sin comparación: menos de {k}',
+    'statsSmallCellNote':
+        'Las cantidades de 1 a {max} se muestran como «menos de {k}» para que no se pueda identificar a un paciente.',
+    'statsOthers': 'Otras',
+    'statsDownloadCsv': 'Descargar CSV',
+    'statsCsvFailed': 'No se pudo descargar el CSV. Inténtalo de nuevo.',
     'passwordTooShort8': 'La contraseña debe tener al menos 8 caracteres',
 
     'offlineModeBadge': 'Modo sin conexión',
@@ -2025,6 +2042,13 @@ class AppStrings {
         'This action will permanently delete the organization {name} and all its associated data.',
     'statsComparedTo': 'Compared to {from} – {to}',
     'statsGeneratedAt': 'Generated at {time}',
+    'statsLessThan': 'fewer than {k}',
+    'statsTrendSuppressed': '— not compared: fewer than {k}',
+    'statsSmallCellNote':
+        'Counts from 1 to {max} are shown as "fewer than {k}" so that no patient can be identified.',
+    'statsOthers': 'Others',
+    'statsDownloadCsv': 'Download CSV',
+    'statsCsvFailed': 'The CSV could not be downloaded. Please try again.',
     'passwordTooShort8': 'Password must be at least 8 characters long',
 
     'offlineModeBadge': 'Offline mode',

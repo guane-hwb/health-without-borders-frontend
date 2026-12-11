@@ -1,6 +1,7 @@
 // test/widget/patient_profile_screen_widget_test.dart
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +67,14 @@ class _NullApiClient implements ApiClient {
     Map<String, String>? queryParams,
     Duration timeout = const Duration(seconds: 20),
   }) async => throw UnsupportedError('_NullApiClient.getJsonList');
+
+  @override
+  Future<Uint8List> getBytes({
+    required String path,
+    Map<String, String>? headers,
+    Map<String, String>? queryParams,
+    Duration timeout = const Duration(seconds: 20),
+  }) async => throw UnsupportedError('_NullApiClient.getBytes');
 
   @override
   Future<Map<String, dynamic>> postJson({

@@ -1,6 +1,7 @@
 // lib/src/features/admin/data/stats_repository.dart
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -68,17 +69,23 @@ class StatsRepository {
   // the preceding window of equal length".
   // Passed directly from [BrigadeStatsScreen] via [StatsDateRange].
 
+  static Map<String, String> _query(
+    String? organizationId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  ) => <String, String>{
+    if (organizationId != null && organizationId.isNotEmpty)
+      'organization_id': organizationId,
+    if (dateFrom != null) 'date_from': formatDate(dateFrom),
+    if (dateTo != null) 'date_to': formatDate(dateTo),
+  };
+
   Future<BrigadeStats> fetchOverview({
     String? organizationId,
     DateTime? dateFrom,
     DateTime? dateTo,
   }) async {
-    final Map<String, String> query = <String, String>{
-      if (organizationId != null && organizationId.isNotEmpty)
-        'organization_id': organizationId,
-      if (dateFrom != null) 'date_from': formatDate(dateFrom),
-      if (dateTo != null) 'date_to': formatDate(dateTo),
-    };
+    final Map<String, String> query = _query(organizationId, dateFrom, dateTo);
 
     try {
       final Map<String, dynamic> data = await _apiClient.getJson(
@@ -92,5 +99,42 @@ class StatsRepository {
     } on TimeoutException catch (e) {
       throw StatsUnavailableException(e);
     }
+  }
+
+  // ── GET /api/v1/stats/overview.csv ──────────────────────────────────────
+  //
+  // The same figures, filters and suppression as [fetchOverview], as a CSV
+  // file (UTF-8 with a byte order mark). Offered on the web only.
+
+  Future<Uint8List> fetchOverviewCsv({
+    String? organizationId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
+    final Map<String, String> query = _query(organizationId, dateFrom, dateTo);
+
+    try {
+      return await _apiClient.getBytes(
+        path: '/api/v1/stats/overview.csv',
+        headers: await _authHeaders(),
+        queryParams: query.isEmpty ? null : query,
+      );
+    } on http.ClientException catch (e) {
+      throw StatsUnavailableException(e);
+    } on TimeoutException catch (e) {
+      throw StatsUnavailableException(e);
+    }
+  }
+
+  /// The file name the backend also gives, built here because a web client
+  /// cannot read `Content-Disposition` across origins.
+  static String csvFileName({
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    required DateTime today,
+  }) {
+    final String from = dateFrom == null ? 'inicio' : formatDate(dateFrom);
+    final String to = formatDate(dateTo ?? today);
+    return 'hwb-estadisticas_${from}_$to.csv';
   }
 }
