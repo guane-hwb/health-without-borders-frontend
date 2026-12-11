@@ -217,6 +217,37 @@ class ApiClient {
     return _decodeMapOrThrow(response);
   }
 
+  /// GET a file, such as `/api/v1/stats/overview.csv`, as raw bytes.
+  ///
+  /// An error status is decoded and thrown like the JSON calls do.
+  Future<Uint8List> getBytes({
+    required String path,
+    Map<String, String>? headers,
+    Map<String, String>? queryParams,
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final Uri uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: queryParams);
+    final http.Response response = await _dispatch(
+      path,
+      headers: <String, String>{...?headers},
+      timeout: timeout,
+      send: (Map<String, String> h) => _send('GET', uri, headers: h),
+    );
+
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    Object? decoded;
+    try {
+      decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    } catch (_) {
+      decoded = null;
+    }
+    _throwDecodedError(response, decoded);
+  }
+
   Future<List<dynamic>> getJsonList({
     required String path,
     Map<String, String>? headers,

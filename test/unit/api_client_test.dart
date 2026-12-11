@@ -452,6 +452,52 @@ void main() {
     });
   });
 
+  // ── getBytes ────────────────────────────────────────────────────────────
+
+  group('getBytes', () {
+    test('retorna los bytes tal cual en 2xx, con queryParams', () async {
+      final client = buildClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.path, '/file.csv');
+        expect(request.url.queryParameters, {'date_from': '2026-07-01'});
+        return http.Response.bytes(<int>[0xEF, 0xBB, 0xBF, 0x61], 200);
+      });
+
+      final bytes = await client.getBytes(
+        path: '/file.csv',
+        queryParams: {'date_from': '2026-07-01'},
+      );
+
+      expect(bytes, <int>[0xEF, 0xBB, 0xBF, 0x61]);
+    });
+
+    test('un error con detail lanza ApiException con ese mensaje', () async {
+      final client = buildClient(
+        (_) async => http.Response(jsonEncode({'detail': 'Prohibido'}), 403),
+      );
+
+      await expectLater(
+        client.getBytes(path: '/file.csv'),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.statusCode, 'statusCode', 403)
+              .having((e) => e.message, 'message', contains('Prohibido')),
+        ),
+      );
+    });
+
+    test('un error sin cuerpo o que no es JSON también lanza', () async {
+      for (final body in <String>['', '<html>']) {
+        final client = buildClient((_) async => http.Response(body, 500));
+
+        await expectLater(
+          client.getBytes(path: '/file.csv'),
+          throwsA(isA<ApiException>()),
+        );
+      }
+    });
+  });
+
   // ── getJsonList ─────────────────────────────────────────────────────────
 
   group('getJsonList', () {

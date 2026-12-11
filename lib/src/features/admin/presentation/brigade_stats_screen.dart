@@ -1,5 +1,6 @@
 // lib/src/features/admin/presentation/brigade_stats_screen.dart
 
+import 'package:flutter/foundation.dart' show Uint8List, visibleForTesting;
 import 'package:flutter/material.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -7,6 +8,7 @@ import '../../../core/i18n/app_strings.dart';
 import '../../../core/network/api_client.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/country_display.dart';
+import '../../../shared/file_download/file_download.dart';
 import '../../../shared/widgets/hwb_async_state_view.dart';
 import '../../../shared/widgets/hwb_screen_header.dart';
 import '../../../shared/widgets/screen_bottom_handle.dart';
@@ -24,10 +26,29 @@ class _OrgFilter {
 
 enum _Failure { forbidden, offline, other }
 
+/// A count as shown: «menos de 5» when the backend suppressed it.
+String _countText(int? count, int threshold, AppStrings s) =>
+    count == null ? s.statsLessThan(threshold) : '$count';
+
+typedef FileDownloader =
+    void Function(String fileName, Uint8List bytes, String mimeType);
+
 class BrigadeStatsScreen extends StatefulWidget {
   const BrigadeStatsScreen({super.key, this.scopeToOwnOrganization = false});
 
   final bool scopeToOwnOrganization;
+
+  /// Tests stand in for the web, where the CSV can be downloaded.
+  @visibleForTesting
+  static bool? debugCanDownloadOverride;
+
+  @visibleForTesting
+  static FileDownloader? debugDownloadOverride;
+
+  @visibleForTesting
+  static DateTime Function()? debugNowOverride;
+
+  static bool get _canDownload => debugCanDownloadOverride ?? canDownloadFiles;
 
   @override
   State<BrigadeStatsScreen> createState() => _BrigadeStatsScreenState();
@@ -43,6 +64,7 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
   _Failure? _failure;
   String? _errorDetail;
   int _loadRequestId = 0;
+  bool _downloading = false;
 
   @override
   void initState() {
@@ -136,6 +158,35 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
         _errorDetail = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _downloadCsv() async {
+    final scope = AppScope.of(context);
+    final s = AppStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final StatsDateRange range = _range;
+    setState(() => _downloading = true);
+    try {
+      final Uint8List bytes = await scope.statsRepository.fetchOverviewCsv(
+        organizationId: _requestedOrgId,
+        dateFrom: range.from,
+        dateTo: range.to,
+      );
+      final String name = StatsRepository.csvFileName(
+        dateFrom: range.from,
+        dateTo: range.to,
+        today: BrigadeStatsScreen.debugNowOverride?.call() ?? DateTime.now(),
+      );
+      (BrigadeStatsScreen.debugDownloadOverride ?? downloadFile)(
+        name,
+        bytes,
+        'text/csv;charset=utf-8',
+      );
+    } catch (_) {
+      messenger.showSnackBar(SnackBar(content: Text(s.statsCsvFailed)));
+    } finally {
+      if (mounted) setState(() => _downloading = false);
     }
   }
 
@@ -236,6 +287,25 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
               windowTo: _stats?.window.dateTo,
             ),
           ],
+          if (BrigadeStatsScreen._canDownload &&
+              !_loading &&
+              _failure == null &&
+              _stats != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('stats-download-csv'),
+                onPressed: _downloading ? null : _downloadCsv,
+                icon: _downloading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_rounded, size: 18),
+                label: Text(s.statsDownloadCsv),
+              ),
+            ),
           const SizedBox(height: 16),
           if (_loading)
             const Padding(
@@ -255,6 +325,18 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
               _GeneratedAtLabel(generatedAt: _stats!.generatedAt!),
               const SizedBox(height: 10),
             ],
+            if (_stats!.hasSuppressed) ...[
+              Text(
+                s.statsSmallCellNote(_stats!.smallCellThreshold),
+                key: const Key('stats-small-cell-note'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             _SectionTitle(title: s.tabSummary),
             const SizedBox(height: 10),
             _KpiGrid(stats: _stats!),
@@ -268,6 +350,7 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
             _AllergyChips(
               allergies: _stats!.allergies,
               others: _stats!.allergiesOthers,
+              threshold: _stats!.smallCellThreshold,
             ),
             const SizedBox(height: 20),
             _SectionTitle(title: s.statsNationalityDistribution),
@@ -275,6 +358,7 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
             _NationalityList(
               nationalities: _stats!.nationalities,
               others: _stats!.nationalitiesOthers,
+              threshold: _stats!.smallCellThreshold,
             ),
           ],
         ],
@@ -664,7 +748,11 @@ class _TrendLabel {
     TrendMetric metric, {
     required bool monthly,
     required bool isEs,
+    required String suppressedText,
   }) {
+    if (metric.isSuppressed) {
+      return _TrendLabel(suppressedText, AppColors.textSecondary);
+    }
     final String period = monthly
         ? (isEs ? 'vs. mes anterior' : 'vs. last month')
         : (isEs ? 'vs. período anterior' : 'vs. previous period');
@@ -689,36 +777,73 @@ class _KpiGrid extends StatelessWidget {
   const _KpiGrid({required this.stats});
   final BrigadeStats stats;
 
-  static String fmt(int n) =>
-      n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}K' : '$n';
+  static String fmt(int? n, int threshold, AppStrings s) {
+    if (n == null) return s.statsLessThan(threshold);
+    return n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}K' : '$n';
+  }
+
+  /// The allergy card's subtitle. Allergies left out of the list (small or
+  /// past its limit) may belong to other categories, so the count is a floor.
+  static String allergySubtitle(int categories, int? others, bool isEs) {
+    if (others == 0) {
+      return isEs
+          ? 'en $categories ${categories == 1 ? 'categoría' : 'categorías'}'
+          : 'in $categories ${categories == 1 ? 'category' : 'categories'}';
+    }
+    if (categories == 0) {
+      return isEs ? 'agrupadas en «Otras»' : 'grouped under "Others"';
+    }
+    return isEs
+        ? 'en $categories o más categorías'
+        : 'in $categories or more categories';
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final bool isEs = s.isEs;
     final bool monthly = stats.trend.isMonthly;
+    final int k = stats.smallCellThreshold;
+    final String suppressedTrend = s.statsTrendSuppressed(k);
 
     final patientsTrend = _TrendLabel.from(
       stats.trend.patients,
       monthly: monthly,
       isEs: isEs,
+      suppressedText: suppressedTrend,
     );
     final vaccinesTrend = _TrendLabel.from(
       stats.trend.vaccineDoses,
       monthly: monthly,
       isEs: isEs,
+      suppressedText: suppressedTrend,
+    );
+    final encountersTrend = _TrendLabel.from(
+      stats.trend.encounters,
+      monthly: monthly,
+      isEs: isEs,
+      suppressedText: suppressedTrend,
     );
 
-    final int categories = stats.allergyCategoryCount;
-    final String allergySub = isEs
-        ? 'en $categories ${categories == 1 ? 'categoría' : 'categorías'}'
-        : 'in $categories ${categories == 1 ? 'category' : 'categories'}';
+    final String allergySub = allergySubtitle(
+      stats.allergyCategoryCount,
+      stats.allergiesOthers,
+      isEs,
+    );
 
-    final int minors = stats.totals.minors;
+    final int? minors = stats.totals.minors;
     final bool hasActiveRange = stats.window.dateFrom != null;
-    final String minorsCount = isEs
-        ? '$minors ${minors == 1 ? 'paciente' : 'pacientes'}'
-        : '$minors ${minors == 1 ? 'patient' : 'patients'}';
+    final String minorsCount;
+    if (minors == null) {
+      minorsCount = isEs
+          ? '${s.statsLessThan(k)} pacientes'
+          : '${s.statsLessThan(k)} patients';
+    } else {
+      minorsCount = isEs
+          ? '$minors ${minors == 1 ? 'paciente' : 'pacientes'}'
+          : '$minors ${minors == 1 ? 'patient' : 'patients'}';
+    }
+    final double? minorsPct = stats.totals.minorsPct;
     final String minorsSub = hasActiveRange
         ? '$minorsCount · ${s.statsMinorsAsOfToday}'
         : minorsCount;
@@ -736,7 +861,7 @@ class _KpiGrid extends StatelessWidget {
             _KpiCard(
               icon: Icons.people_outline,
               label: s.statsTotalPatients,
-              value: fmt(stats.totals.patients),
+              value: fmt(stats.totals.patients, k, s),
               sub: patientsTrend.text,
               subColor: patientsTrend.color,
               iconColor: AppColors.primary,
@@ -744,7 +869,7 @@ class _KpiGrid extends StatelessWidget {
             _KpiCard(
               icon: Icons.vaccines,
               label: s.statsTotalVaccines,
-              value: fmt(stats.totals.vaccineDoses),
+              value: fmt(stats.totals.vaccineDoses, k, s),
               sub: vaccinesTrend.text,
               subColor: vaccinesTrend.color,
               iconColor: const Color(0xFF1565C0),
@@ -752,14 +877,16 @@ class _KpiGrid extends StatelessWidget {
             _KpiCard(
               icon: Icons.warning_amber_rounded,
               label: s.statsTotalAllergies,
-              value: fmt(stats.totals.allergies),
+              value: fmt(stats.totals.allergies, k, s),
               sub: allergySub,
               iconColor: const Color(0xFFD84315),
             ),
             _KpiCard(
               icon: Icons.child_care,
               label: s.statsMinorsPercentage,
-              value: '${stats.totals.minorsPct.toStringAsFixed(0)}%',
+              value: minorsPct == null
+                  ? '—'
+                  : '${minorsPct.toStringAsFixed(0)}%',
               sub: minorsSub,
               iconColor: const Color(0xFF6A1B9A),
             ),
@@ -769,17 +896,9 @@ class _KpiGrid extends StatelessWidget {
         _KpiCard(
           icon: Icons.medical_information_outlined,
           label: s.statsTotalEncounters,
-          value: fmt(stats.totals.encounters),
-          sub: _TrendLabel.from(
-            stats.trend.encounters,
-            monthly: monthly,
-            isEs: isEs,
-          ).text,
-          subColor: _TrendLabel.from(
-            stats.trend.encounters,
-            monthly: monthly,
-            isEs: isEs,
-          ).color,
+          value: fmt(stats.totals.encounters, k, s),
+          sub: encountersTrend.text,
+          subColor: encountersTrend.color,
           iconColor: const Color(0xFF00695C),
         ),
       ],
@@ -838,12 +957,16 @@ class _KpiCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           Text(
@@ -872,7 +995,25 @@ class _VaccineBarChart extends StatelessWidget {
     final s = AppStrings.of(context);
     final bool isEs = s.isEs;
     final int maxCount = stats.maxVaccineCount;
-    final rows = stats.vaccines.take(maxRows).toList();
+    final int? others = stats.vaccinesOthers;
+    final int k = stats.smallCellThreshold;
+    final List<({String label, String count, double ratio})> rows = [
+      ...stats.vaccines.take(maxRows).map((v) {
+        final String label = v.name.isNotEmpty
+            ? v.name
+            : (v.isUncoded ? (isEs ? 'Sin código' : 'Uncoded') : v.code);
+        final double ratio = maxCount > 0 ? v.count / maxCount : 0.0;
+        return (label: label, count: '${v.count}', ratio: ratio);
+      }),
+      if (others != 0)
+        (
+          label: s.statsOthers,
+          count: _countText(others, k, s),
+          ratio: others != null && maxCount > 0
+              ? (others / maxCount).clamp(0.0, 1.0)
+              : 0.0,
+        ),
+    ];
 
     if (rows.isEmpty) {
       return HwbEmptyStateView(message: s.statsEmpty);
@@ -892,11 +1033,7 @@ class _VaccineBarChart extends StatelessWidget {
         ],
       ),
       child: Column(
-        children: rows.map((v) {
-          final ratio = maxCount > 0 ? v.count / maxCount : 0.0;
-          final String label = v.name.isNotEmpty
-              ? v.name
-              : (v.isUncoded ? (isEs ? 'Sin código' : 'Uncoded') : v.code);
+        children: rows.map((row) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Row(
@@ -904,7 +1041,7 @@ class _VaccineBarChart extends StatelessWidget {
                 SizedBox(
                   width: 130,
                   child: Text(
-                    label,
+                    row.label,
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textPrimary,
@@ -917,7 +1054,7 @@ class _VaccineBarChart extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
-                      value: ratio,
+                      value: row.ratio,
                       minHeight: 8,
                       backgroundColor: const Color(0xFFEBF2F8),
                       valueColor: const AlwaysStoppedAnimation<Color>(
@@ -927,10 +1064,10 @@ class _VaccineBarChart extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                SizedBox(
-                  width: 32,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 32),
                   child: Text(
-                    '${v.count}',
+                    row.count,
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontSize: 11,
@@ -948,9 +1085,14 @@ class _VaccineBarChart extends StatelessWidget {
 }
 
 class _AllergyChips extends StatelessWidget {
-  const _AllergyChips({required this.allergies, required this.others});
+  const _AllergyChips({
+    required this.allergies,
+    required this.others,
+    required this.threshold,
+  });
   final List<AllergyStat> allergies;
-  final int others;
+  final int? others;
+  final int threshold;
 
   static Color bg(String category) => switch (category) {
     '01' => const Color(0xFFFAECE7),
@@ -973,7 +1115,6 @@ class _AllergyChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final bool isEs = s.isEs;
 
     if (allergies.isEmpty && others == 0) {
       return HwbEmptyStateView(message: s.statsEmpty);
@@ -1000,7 +1141,7 @@ class _AllergyChips extends StatelessWidget {
             ),
           ),
         ),
-        if (others > 0)
+        if (others != 0)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
@@ -1008,7 +1149,7 @@ class _AllergyChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isEs ? '+$others más' : '+$others more',
+              '${s.statsOthers} (${_countText(others, threshold, s)})',
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -1025,13 +1166,18 @@ class _NationalityRow {
   const _NationalityRow(this.flag, this.name, this.count);
   final String flag;
   final String name;
-  final int count;
+  final String count;
 }
 
 class _NationalityList extends StatelessWidget {
-  const _NationalityList({required this.nationalities, required this.others});
+  const _NationalityList({
+    required this.nationalities,
+    required this.others,
+    required this.threshold,
+  });
   final List<NationalityStat> nationalities;
-  final int others;
+  final int? others;
+  final int threshold;
 
   @override
   Widget build(BuildContext context) {
@@ -1045,13 +1191,17 @@ class _NationalityList extends StatelessWidget {
     final rows = <_NationalityRow>[
       ...nationalities.map((n) {
         final display = countryDisplay(n.code);
-        return _NationalityRow(display.flag, display.name(isEs: isEs), n.count);
+        return _NationalityRow(
+          display.flag,
+          display.name(isEs: isEs),
+          '${n.count}',
+        );
       }),
-      if (others > 0)
+      if (others != 0)
         _NationalityRow(
           othersDisplay.flag,
           othersDisplay.name(isEs: isEs),
-          others,
+          _countText(others, threshold, s),
         ),
     ];
 
@@ -1090,7 +1240,7 @@ class _NationalityList extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${row.count}',
+                      row.count,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
