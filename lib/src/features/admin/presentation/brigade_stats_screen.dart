@@ -848,12 +848,6 @@ class _KpiGrid extends StatelessWidget {
         ? '$minorsCount · ${s.statsMinorsAsOfToday}'
         : minorsCount;
 
-    final encountersTrend = _TrendLabel.from(
-      stats.trend.encounters,
-      monthly: monthly,
-      isEs: isEs,
-    );
-
     return Column(
       children: [
         GridView.count(
