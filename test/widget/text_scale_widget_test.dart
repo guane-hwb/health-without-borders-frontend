@@ -192,6 +192,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(ElevatedButton), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(ElevatedButton)).right,
+        lessThanOrEqualTo(375),
+      );
     });
 
     testWidgets('ReadNfcScreen no desborda a 2.0x', (tester) async {
@@ -203,6 +209,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(ReadNfcScreen), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(OutlinedButton)).right,
+        lessThanOrEqualTo(375),
+      );
     });
 
     testWidgets('AddConsultationScreen no desborda a 2.0x', (tester) async {
@@ -214,6 +226,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(AddConsultationScreen), findsOneWidget);
+      expect(find.textContaining('Sofía'), findsAtLeastNWidgets(1));
     });
 
     testWidgets('AddVaccineScreen no desborda a 2.0x', (tester) async {
@@ -225,6 +239,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(AddVaccineScreen), findsOneWidget);
+      expect(find.textContaining('Sofía'), findsAtLeastNWidgets(1));
     });
 
     testWidgets('PatientProfileScreen no desborda a 2.0x', (tester) async {
@@ -236,6 +252,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(PatientProfileScreen), findsOneWidget);
+      expect(find.textContaining('Sofía'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('Penicilina'), findsAtLeastNWidgets(1));
     });
 
     testWidgets('SyncQueueScreen no desborda a 2.0x', (tester) async {
@@ -246,6 +265,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(tester.takeException(), isNull);
+      expect(find.byType(SyncQueueScreen), findsOneWidget);
+      expect(find.byIcon(Icons.visibility), findsOneWidget);
+      expect(
+        tester.getRect(find.byIcon(Icons.visibility)).right,
+        lessThanOrEqualTo(375),
+      );
     });
   });
 }
