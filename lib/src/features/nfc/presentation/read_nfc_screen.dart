@@ -63,6 +63,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   TriageSummary? _offlineTriage;
   bool _offlineGuardianRequired = false;
   bool _scanning = false;
+  bool _nfcListening = false;
   String? _errorMessage;
 
   bool _nfcSessionExpired = false;
@@ -88,6 +89,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     if (mounted) {
       setState(() {
         _scanning = false;
+        _nfcListening = false;
       });
     }
   }
@@ -123,6 +125,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   Future<void> _scanPatient() async {
     setState(() {
       _scanning = true;
+      _nfcListening = true;
       _errorMessage = null;
     });
     _nfcSessionExpired = false;
@@ -148,6 +151,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (mounted) {
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _manualPanelExpanded = true;
           _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
         });
@@ -157,6 +161,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (mounted) {
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _errorMessage = _nfcSessionErrorMessage(e);
         });
       }
@@ -177,6 +182,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         if (mounted) {
           setState(() {
             _scanning = false;
+            _nfcListening = false;
             _manualPanelExpanded = true;
             _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
           });
@@ -186,6 +192,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         if (mounted) {
           setState(() {
             _scanning = false;
+            _nfcListening = false;
             _errorMessage = _nfcSessionErrorMessage(e);
           });
         }
@@ -200,6 +207,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       final isEs = s.isEs;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = isEs
             ? 'Este es el dispositivo del cuidador. Escanee primero el dispositivo del paciente.'
             : 'This is the guardian device. Scan the patient device first.';
@@ -225,6 +233,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   }) async {
     setState(() {
       _scanning = true;
+      _nfcListening = false;
       _errorMessage = null;
       _patientDeviceUid = deviceUid;
     });
@@ -313,6 +322,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
     setState(() {
       _scanning = true;
+      _nfcListening = true;
       _errorMessage = null;
     });
 
@@ -326,6 +336,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         if (!mounted) return;
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _errorMessage = expired
               ? (isEs
                     ? 'Su sesión expiró. Inicie sesión de nuevo para leer dispositivos NFC.'
@@ -356,6 +367,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (expected.isEmpty || !expected.contains(normalizeNfcUid(chip.uid))) {
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _errorMessage = isEs
               ? 'Ese dispositivo no corresponde al cuidador de este paciente.'
               : 'That device does not belong to this patient\'s guardian.';
@@ -367,6 +379,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
           chip.guardianRecord == null) {
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _errorMessage = isEs
               ? 'El dispositivo del cuidador está vacío o no se pudo leer.'
               : 'The guardian device is blank or could not be read.';
@@ -414,18 +427,21 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (!mounted) return;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
       });
     } on NfcSessionException catch (e) {
       if (!mounted) return;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = _nfcSessionErrorMessage(e);
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = isEs
             ? 'No se pudo leer el dispositivo del cuidador.'
             : 'Could not read the guardian device.';
@@ -465,6 +481,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     final bool isEs = AppStrings.of(context).isEs;
     setState(() {
       _scanning = false;
+      _nfcListening = false;
       if (patientDevice) {
         _offlineTriage = null;
         _offlineGuardianRequired = false;
@@ -633,6 +650,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   Future<void> _scanGuardian() async {
     setState(() {
       _scanning = true;
+      _nfcListening = true;
       _errorMessage = null;
     });
     try {
@@ -645,6 +663,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (mounted) {
         setState(() {
           _scanning = false;
+          _nfcListening = false;
           _manualPanelExpanded = true;
           _errorMessage = AppStrings.of(context).nfcNotAvailableHint;
         });
@@ -653,6 +672,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       if (!mounted) return;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = _nfcSessionErrorMessage(e);
       });
     }
@@ -687,6 +707,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       final isEs = AppStrings.of(context).isEs;
       setState(() {
         _scanning = false;
+        _nfcListening = false;
         _errorMessage = isEs
             ? 'No se ha leído el dispositivo del paciente. Vuelva al paso 1.'
             : 'Patient device has not been read. Return to step 1.';
@@ -696,6 +717,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
     setState(() {
       _scanning = true;
+      _nfcListening = false;
       _errorMessage = null;
     });
     try {
@@ -746,7 +768,10 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
     bool offline = false,
     bool emergency = false,
   }) async {
-    setState(() => _scanning = false);
+    setState(() {
+      _scanning = false;
+      _nfcListening = false;
+    });
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PatientProfileScreen(
@@ -852,7 +877,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               height: 1.4,
             ),
           ),
-          if (_scanning) _buildCancelButton(s),
+          if (_nfcListening) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),
@@ -987,7 +1012,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               height: 1.35,
             ),
           ),
-          if (_scanning) _buildCancelButton(s),
+          if (_nfcListening) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),
@@ -1076,7 +1101,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               height: 1.4,
             ),
           ),
-          if (_scanning) _buildCancelButton(s),
+          if (_nfcListening) _buildCancelButton(s),
 
           if (_errorMessage != null) ...[
             const SizedBox(height: 16),

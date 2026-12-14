@@ -164,6 +164,9 @@ class ProfileTabSummary extends StatelessWidget {
       }
     }
 
+    final editLabel = s.editUpdate.split('/')[0].trim();
+    final viewLabel = isEs ? 'Ver' : 'View';
+
     final leftColumn = <Widget>[
       _ClickableSection(
         icon: Icons.warning_amber_rounded,
@@ -172,7 +175,9 @@ class ProfileTabSummary extends StatelessWidget {
         badge: draft.allergies.length,
         hasChanges: _allergiesChanged,
         onTap: (canEdit || draft.allergies.isNotEmpty) ? openAllergies : null,
-        showArrow: canEdit,
+        actionLabel: canEdit
+            ? editLabel
+            : (draft.allergies.isNotEmpty ? viewLabel : null),
         child: draft.allergies.isEmpty
             ? Row(
                 children: [
@@ -217,7 +222,9 @@ class ProfileTabSummary extends StatelessWidget {
         title: s.backgroundSheetTitle.toUpperCase(),
         hasChanges: _backgroundChanged,
         onTap: (canEdit || hasBackgroundData) ? openBackground : null,
-        showArrow: canEdit,
+        actionLabel: canEdit
+            ? editLabel
+            : (hasBackgroundData ? viewLabel : null),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -633,8 +640,9 @@ class _ClickableSection extends StatelessWidget {
     this.badge = 0,
     this.hasChanges = false,
     this.iconColor = AppColors.primary,
-    this.showArrow = true,
+    this.actionLabel,
   });
+
   final IconData icon;
   final Color iconColor;
   final String title;
@@ -642,10 +650,14 @@ class _ClickableSection extends StatelessWidget {
   final bool hasChanges;
   final VoidCallback? onTap;
   final Widget child;
-  final bool showArrow;
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
+    final actionColor = iconColor == AppColors.error
+        ? AppColors.riskRed
+        : AppColors.secondary;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
@@ -655,48 +667,83 @@ class _ClickableSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, size: 16, color: iconColor),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: iconColor,
-                      letterSpacing: 0.6,
-                    ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 16, color: iconColor),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          title,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: iconColor,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ),
+                      if (badge > 0) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: iconColor.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$badge',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: iconColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (hasChanges) ...[
+                        const SizedBox(width: 6),
+                        _OrangeDot(),
+                      ],
+                    ],
                   ),
                 ),
-                if (badge > 0) ...[
-                  const SizedBox(width: 6),
+                if (actionLabel != null) ...[
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
+                      horizontal: 8,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.15),
+                      color: actionColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Text(
-                      '$badge',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: iconColor,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          actionLabel!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: actionColor,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: actionColor,
+                        ),
+                      ],
                     ),
                   ),
                 ],
-                if (hasChanges) ...[const SizedBox(width: 6), _OrangeDot()],
-                const Spacer(),
-                if (showArrow)
-                  const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: AppColors.disabled,
-                  ),
               ],
             ),
             const SizedBox(height: 8),

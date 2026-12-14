@@ -761,7 +761,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
                     onBack: () async {
                       if (await confirmProfileExit(context, _lastSaveFailed)) {
                         if (!context.mounted) return;
-                        Navigator.of(context).popUntil((r) => r.isFirst);
+                        await Navigator.of(context).maybePop();
                       }
                     },
                   ),

@@ -184,7 +184,9 @@ class _RegisterNfcScreenState extends State<RegisterNfcScreen> {
     final canLeave = await _confirmDiscard();
     if (!canLeave || !mounted) return;
 
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _confirm() async {

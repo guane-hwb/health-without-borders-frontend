@@ -351,6 +351,64 @@ void main() {
         expect(find.text('1/4'), findsNothing);
       },
     );
+
+    testWidgets(
+      'al retroceder desde el paso 0 vuelve a HomeScreen y no cierra sesión '
+      'cuando LoginScreen es la ruta raíz',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _TestLocaleWrapper(
+            initialLocale: 'es',
+            child: AppScope(
+              authRepository: auth,
+              userRepository: userRepo,
+              patientRepository: patientRepo,
+              localDatabase: db,
+              syncEngine: sync,
+              statsRepository: MockStatsRepository(),
+              reachability: Reachability(baseUrl: 'http://localhost'),
+              child: const MaterialApp(
+                home: Scaffold(body: Text('Login Screen')),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final rootNav = Navigator.of(tester.element(find.text('Login Screen')));
+        unawaited(
+          rootNav.push(
+            MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        unawaited(
+          rootNav.push(
+            MaterialPageRoute<void>(builder: (_) => const RegisterNfcScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final backButton = find
+            .descendant(
+              of: find.byType(InkWell),
+              matching: find.byIcon(Icons.arrow_back),
+            )
+            .first;
+        await tester.tap(backButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.text('Login Screen'), findsNothing);
+        expect(find.byType(RegisterNfcScreen), findsNothing);
+      },
+    );
   });
 
   group('RegisterNfcScreen — un dispositivo del cuidador por menor', () {

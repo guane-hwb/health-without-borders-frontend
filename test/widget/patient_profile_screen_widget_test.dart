@@ -2469,7 +2469,7 @@ void main() {
     });
 
     testWidgets('un sync manual que guarda el borrador lo retira: la flecha '
-        'vuelve al inicio sin preguntar', (tester) async {
+        'vuelve a la pantalla anterior sin preguntar', (tester) async {
       final db = _FaultyLocalDatabase()..throwOnSavePatient = true;
       await _pumpProfileOverReading(tester, localDatabase: db);
       await _saveAddress(tester);
@@ -2482,7 +2482,7 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(PatientProfileScreen), findsNothing);
-      expect(find.text('Inicio'), findsOneWidget);
+      expect(find.text('Lectura NFC'), findsOneWidget);
     });
 
     testWidgets('una reasignación que guarda el borrador lo retira', (

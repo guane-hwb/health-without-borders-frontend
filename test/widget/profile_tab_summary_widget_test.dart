@@ -637,9 +637,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final editButtons = find.textContaining('Editar');
-      expect(editButtons, findsWidgets);
-      await tester.tap(editButtons.first);
+      final measurementsEdit = find.descendant(
+        of: find.byKey(const ValueKey('measurements_header')),
+        matching: find.textContaining('Editar'),
+      );
+      expect(measurementsEdit, findsOneWidget);
+      await tester.tap(measurementsEdit);
       await tester.pumpAndSettle();
 
       expect(called, isTrue);
