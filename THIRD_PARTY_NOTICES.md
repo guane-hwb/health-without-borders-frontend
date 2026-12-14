@@ -7,7 +7,7 @@ the MIT License (see [LICENSE](LICENSE)).
 
 | File | Content | Owner and license |
 |---|---|---|
-| `assets/images/app-icon.png` | App icon | Original work of guane emerging technologies, distributed with the source under the MIT License. As a Health Without Borders brand asset, its use is also subject to the trademark policy in [PROJECT_CHARTER.md](PROJECT_CHARTER.md#trademark-identification). |
+| `assets/images/app-icon.png` | App icon | Original work of GUANE ENTERPRISES S.A.S., distributed with the source under the MIT License. As a Health Without Borders brand asset, its use is also subject to the trademark policy in [PROJECT_CHARTER.md](PROJECT_CHARTER.md#trademark-identification). |
 
 The client bundles no custom fonts. The Material Icons font comes with the
 Flutter SDK (`uses-material-design: true`) under the Apache License 2.0, and

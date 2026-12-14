@@ -172,7 +172,7 @@ def main() -> int:
                 "name": root["name"],
                 "version": app_version,
                 "licenses": [{"license": {"id": "MIT", "acknowledgement": "declared"}}],
-                "supplier": {"name": "guane emerging technologies"},
+                "supplier": {"name": "GUANE ENTERPRISES S.A.S."},
             },
             "properties": [{"name": "flutter:version", "value": flutter_version}],
         },
