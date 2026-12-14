@@ -73,7 +73,7 @@ jobs:
         run: python3 scripts/check_test_assertions.py
 
       - name: Web widget tests (Chrome)
-        run: flutter test --platform chrome test/widget/home_screen_widget_test.dart
+        run: flutter test --platform chrome test/widget/home_screen_widget_test.dart test/web/
 
       - name: Build APK (Debug)
         run: flutter build apk --debug

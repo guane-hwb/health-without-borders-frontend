@@ -150,6 +150,74 @@ void main() {
   // Derived values
   // ==========================================================================
 
+  group('small counts (suppressed by the backend)', () {
+    test('a null count stays null; a missing key still reads as 0', () {
+      final json = _payload();
+      final totals = Map<String, dynamic>.of(
+        json['totals'] as Map<String, dynamic>,
+      );
+      json['totals'] = totals;
+      totals['minors'] = null;
+      totals['minors_pct'] = null;
+      totals.remove('encounters');
+      json['allergies_others'] = null;
+      json['vaccines_others'] = null;
+      json['small_cell_threshold'] = 5;
+      (json['trend'] as Map<String, dynamic>)['patients'] = <String, dynamic>{
+        'current': null,
+        'previous': 6,
+        'delta_pct': null,
+      };
+
+      final stats = BrigadeStats.fromJson(json);
+
+      expect(stats.totals.minors, isNull);
+      expect(stats.totals.minorsPct, isNull);
+      expect(stats.totals.encounters, 0);
+      expect(stats.allergiesOthers, isNull);
+      expect(stats.vaccinesOthers, isNull);
+      expect(stats.smallCellThreshold, 5);
+      expect(stats.trend.patients.current, isNull);
+      expect(stats.trend.patients.isSuppressed, isTrue);
+      expect(stats.trend.vaccineDoses.isSuppressed, isFalse);
+      expect(stats.hasSuppressed, isTrue);
+      expect(stats.isEmpty, isFalse);
+    });
+
+    test('a payload from before the suppression has none', () {
+      final stats = BrigadeStats.fromJson(_payload());
+
+      expect(stats.hasSuppressed, isFalse);
+      expect(stats.vaccinesOthers, 0);
+      expect(stats.smallCellThreshold, BrigadeStats.defaultSmallCellThreshold);
+    });
+
+    test('each hidden figure is reported as suppressed', () {
+      for (final key in <String>[
+        'patients',
+        'patients_with_birth_date',
+        'minors',
+        'vaccine_doses',
+        'allergies',
+        'encounters',
+      ]) {
+        final json = _payload();
+        json['totals'] = Map<String, dynamic>.of(
+          json['totals'] as Map<String, dynamic>,
+        )..[key] = null;
+        expect(BrigadeStats.fromJson(json).hasSuppressed, isTrue, reason: key);
+      }
+      for (final key in <String>[
+        'vaccines_others',
+        'allergies_others',
+        'nationalities_others',
+      ]) {
+        final json = _payload()..[key] = null;
+        expect(BrigadeStats.fromJson(json).hasSuppressed, isTrue, reason: key);
+      }
+    });
+  });
+
   group('BrigadeStats derived values', () {
     test('isEmpty is true only when every headline count is zero', () {
       final json = _payload(patients: 0);
