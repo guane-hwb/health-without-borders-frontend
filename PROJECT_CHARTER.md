@@ -41,9 +41,13 @@ The following marks are associated with this project:
 
 | Mark | Type | Owner | Notes |
 |---|---|---|---|
-| **Health Without Borders** | Word mark | guane emerging technologies | Used for the initiative name and repository identity |
-| **HWB** | Abbreviation mark | guane emerging technologies | Used in badges, CI pipelines, and internal tooling |
+| **Health Without Borders** | Word mark | GUANE ENTERPRISES S.A.S. | Used for the initiative name and repository identity |
+| **HWB** | Abbreviation mark | GUANE ENTERPRISES S.A.S. | Used in badges, CI pipelines, and internal tooling |
 
 Use of these marks in forks, derivative works, or third-party integrations
-requires prior written approval from guane emerging technologies. The open-source
+requires prior written approval from GUANE ENTERPRISES S.A.S. The open-source
 license grants rights to the *code*, not to the marks.
+
+## Governance
+
+Roles and decision-making are described in [GOVERNANCE.md](GOVERNANCE.md).
