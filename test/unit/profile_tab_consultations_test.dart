@@ -1086,21 +1086,25 @@ void main() {
 
         await tester.tap(find.text('Caso Tipo 02 / Egreso 01'));
         await tester.pumpAndSettle();
+        expect(find.textContaining('Diag 02'), findsWidgets);
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Caso Tipo 03 / Egreso 02'));
         await tester.pumpAndSettle();
+        expect(find.textContaining('Diag 03'), findsWidgets);
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Caso Fallback / Egreso 03'));
         await tester.pumpAndSettle();
+        expect(find.textContaining('99'), findsWidgets);
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Caso Tipo 01 / Egreso Fallback'));
         await tester.pumpAndSettle();
+        expect(find.textContaining('99'), findsWidgets);
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
       },

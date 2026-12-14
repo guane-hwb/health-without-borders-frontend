@@ -27,6 +27,18 @@ abstract final class SyncConflictCode {
   /// server: a sync never changes them, so the server kept its own.
   static const String identityEditNotApplied = 'identity_edit_not_applied';
 
+  /// The blood type on the server is certified by an exam: a sync never
+  /// changes it nor withdraws the certification.
+  static const String bloodTypeCertifiedNotChanged =
+      'blood_type_certified_not_changed';
+
+  /// `patient_info_kept:<group>`: the copy was based on an older
+  /// recordVersion, and the server changed that part of the patient data
+  /// after it (another device measured the child since). The server kept its
+  /// value. Groups: weight, height, muac, bloodType, address, nationality,
+  /// ethnicity, disabilityCategory, genderIdentity.
+  static const String patientInfoKeptPrefix = 'patient_info_kept:';
+
   /// `visit_edit_not_applied:<encounterIdentifier>`: the server already had
   /// that visit and kept its own version, so the correction is not saved.
   static const String visitEditNotAppliedPrefix = 'visit_edit_not_applied:';
@@ -47,8 +59,15 @@ abstract final class SyncConflictCode {
         .where((String c) => c.startsWith(vaccinationEditNotAppliedPrefix))
         .length;
 
+    final List<String> keptGroups = codes
+        .where((String c) => c.startsWith(patientInfoKeptPrefix))
+        .map((String c) => c.substring(patientInfoKeptPrefix.length))
+        .toList();
+
     for (final String code in codes) {
-      final String kind = code.startsWith(visitEditNotAppliedPrefix)
+      final String kind = code.startsWith(patientInfoKeptPrefix)
+          ? patientInfoKeptPrefix
+          : code.startsWith(visitEditNotAppliedPrefix)
           ? visitEditNotAppliedPrefix
           : code.startsWith(vaccinationEditNotAppliedPrefix)
           ? vaccinationEditNotAppliedPrefix
@@ -107,6 +126,15 @@ abstract final class SyncConflictCode {
               : 'Identity data (names, date of birth, sex or document) is not '
                     'changed by a sync: the server kept what it had on record. '
                     'The rest was saved.',
+        bloodTypeCertifiedNotChanged =>
+          isEs
+              ? 'El tipo de sangre está certificado por examen y no se cambia '
+                    'al sincronizar: el servidor conservó el registrado. El '
+                    'resto se guardó.'
+              : 'The blood type is certified by an exam and is not changed by '
+                    'a sync: the server kept the one on record. The rest was '
+                    'saved.',
+        patientInfoKeptPrefix => _patientInfoKept(keptGroups, isEs: isEs),
         visitEditNotAppliedPrefix => _editNotApplied(
           visits,
           isEs: isEs,
@@ -156,7 +184,43 @@ abstract final class SyncConflictCode {
       code == staleRetiredDeviceUid ||
       code == guardiansNotChanged ||
       code == missingBaseVersion ||
-      code == identityEditNotApplied;
+      code == identityEditNotApplied ||
+      code == bloodTypeCertifiedNotChanged;
+
+  static const Map<String, (String, String)> _patientInfoGroupNames =
+      <String, (String, String)>{
+        'weight': ('peso', 'weight'),
+        'height': ('talla', 'height'),
+        'muac': ('circunferencia de brazo', 'arm circumference'),
+        'bloodType': ('tipo de sangre', 'blood type'),
+        'address': ('dirección', 'address'),
+        'nationality': ('nacionalidad', 'nationality'),
+        'ethnicity': ('pertenencia étnica', 'ethnicity'),
+        'disabilityCategory': ('discapacidad', 'disability'),
+        'genderIdentity': ('identidad de género', 'gender identity'),
+      };
+
+  static String _patientInfoKept(List<String> groups, {required bool isEs}) {
+    final List<String> names = <String>{
+      for (final String group in groups)
+        isEs
+            ? (_patientInfoGroupNames[group]?.$1 ?? 'otros datos')
+            : (_patientInfoGroupNames[group]?.$2 ?? 'other data'),
+    }.toList();
+    final String list = _joinNames(names, isEs ? 'y' : 'and');
+    return isEs
+        ? 'Esta copia era anterior a cambios hechos en el servidor: se '
+              'conservaron los datos del servidor de $list. El resto se '
+              'guardó.'
+        : "This copy was older than changes made on the server: the server's "
+              '$list was kept. The rest was saved.';
+  }
+
+  static String _joinNames(List<String> names, String and) {
+    if (names.length <= 1) return names.join();
+    return '${names.sublist(0, names.length - 1).join(', ')} $and '
+        '${names.last}';
+  }
 
   static String _editNotApplied(
     int count, {

@@ -98,7 +98,34 @@ void main() {
     ).thenAnswer((_) async {});
     when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
     when(() => storage.deleteAll()).thenAnswer((_) async {});
+
+    when(
+      () => localDb.clearAll(ownerUserId: any(named: 'ownerUserId')),
+    ).thenAnswer((_) async {});
   });
+
+  void stubLogin({
+    Map<String, dynamic> token = const <String, dynamic>{},
+    String email = 'doc@hwb.org',
+  }) {
+    when(
+      () => api.postForm(
+        path: any(named: 'path'),
+        form: any(named: 'form'),
+      ),
+    ).thenAnswer(
+      (_) async => <String, dynamic>{
+        'access_token': _validJwt(email),
+        ...token,
+      },
+    );
+    when(
+      () => api.getJson(
+        path: any(named: 'path'),
+        headers: any(named: 'headers'),
+      ),
+    ).thenAnswer((_) async => _meResponse(email: email));
+  }
 
   group('la cola offline sobrevive al cierre de sesión', () {
     test('clearSession NUNCA borra la base local', () async {
@@ -170,6 +197,25 @@ void main() {
         await repo.logout(wipeLocalData: true);
 
         verifyNever(() => localDb.clearAll());
+        verifyNever(() => localDb.destroyEncryptionKey());
+      },
+    );
+
+    test(
+      'wipeLocalPhi con sesión activa borra solo lo del usuario y conserva la clave si otro usuario tiene pendientes',
+      () async {
+        stubLogin();
+        await repo.login(email: 'doc@hwb.org', password: 'x');
+
+        when(
+          () => localDb.getUnsyncedCount(ownerUserId: '42'),
+        ).thenAnswer((_) async => 0);
+        when(() => localDb.getUnsyncedCount()).thenAnswer((_) async => 2);
+
+        final wiped = await repo.wipeLocalPhi();
+
+        expect(wiped, isTrue);
+        verify(() => localDb.clearAll(ownerUserId: '42')).called(1);
         verifyNever(() => localDb.destroyEncryptionKey());
       },
     );
@@ -952,79 +998,6 @@ void main() {
     );
   });
 
-  group('getCurrentUser()', () {
-    test('devuelve _session cacheada sin llamar a storage', () async {
-      final jwt = _validJwt('a@b.com');
-      when(
-        () => api.postForm(
-          path: any(named: 'path'),
-          form: any(named: 'form'),
-        ),
-      ).thenAnswer((_) async => {'access_token': jwt});
-      when(
-        () => api.getJson(
-          path: any(named: 'path'),
-          headers: any(named: 'headers'),
-        ),
-      ).thenAnswer((_) async => _meResponse(email: 'a@b.com'));
-
-      await repo.login(email: 'a@b.com', password: 'x');
-      clearInteractions(storage);
-
-      final user = await repo.getCurrentUser();
-
-      expect(user?.email, 'a@b.com');
-      verifyNever(() => storage.read(key: any(named: 'key')));
-    });
-
-    test('sin sesión: lee token y llama /me', () async {
-      final jwt = _validJwt('fresh@hwb.org');
-      when(
-        () => storage.read(key: AuthRepository.tokenKey),
-      ).thenAnswer((_) async => jwt);
-      when(
-        () => api.getJson(
-          path: any(named: 'path'),
-          headers: any(named: 'headers'),
-        ),
-      ).thenAnswer((_) async => _meResponse(email: 'fresh@hwb.org'));
-
-      final user = await repo.getCurrentUser();
-
-      expect(user?.email, 'fresh@hwb.org');
-    });
-
-    test('sin sesión y getAccessToken lanza → devuelve null', () async {
-      when(
-        () => storage.read(key: AuthRepository.tokenKey),
-      ).thenAnswer((_) async => null);
-
-      final user = await repo.getCurrentUser();
-
-      expect(user, isNull);
-    });
-
-    test(
-      'sin sesión y _fetchMe lanza excepción → devuelve null sin crear sesión ficticia',
-      () async {
-        final jwt = _validJwt('x@y.com');
-        when(
-          () => storage.read(key: AuthRepository.tokenKey),
-        ).thenAnswer((_) async => jwt);
-        when(
-          () => api.getJson(
-            path: any(named: 'path'),
-            headers: any(named: 'headers'),
-          ),
-        ).thenThrow(Exception('unexpected'));
-
-        final user = await repo.getCurrentUser();
-
-        expect(user, isNull);
-      },
-    );
-  });
-
   group('clearSession()', () {
     test('en el teléfono borra solo las llaves de la sesión', () async {
       final jwt = _validJwt('a@b.com');
@@ -1042,6 +1015,7 @@ void main() {
       ).thenAnswer((_) async => _meResponse());
 
       await repo.login(email: 'a@b.com', password: 'x');
+      clearInteractions(storage);
       await repo.clearSession();
 
       expect(repo.currentUser, isNull);
@@ -1054,6 +1028,7 @@ void main() {
         AuthRepository.clockMarkKey,
         AuthRepository.sessionKey,
         AuthRepository.lockHashKey,
+        AuthRepository.lockFailedAttemptsKey,
       ]) {
         verify(() => storage.delete(key: key)).called(1);
       }
@@ -1228,29 +1203,6 @@ void main() {
       },
     );
   });
-
-  void stubLogin({
-    Map<String, dynamic> token = const <String, dynamic>{},
-    String email = 'doc@hwb.org',
-  }) {
-    when(
-      () => api.postForm(
-        path: any(named: 'path'),
-        form: any(named: 'form'),
-      ),
-    ).thenAnswer(
-      (_) async => <String, dynamic>{
-        'access_token': _validJwt(email),
-        ...token,
-      },
-    );
-    when(
-      () => api.getJson(
-        path: any(named: 'path'),
-        headers: any(named: 'headers'),
-      ),
-    ).thenAnswer((_) async => _meResponse(email: email));
-  }
 
   void stubStoredRefresh(String refreshJwt) {
     when(
@@ -1509,75 +1461,6 @@ void main() {
     });
   });
 
-  group('datos pendientes de otro usuario', () {
-    test(
-      'pendingForeignRecordsForReview consulta con el id de la sesión',
-      () async {
-        when(
-          () => localDb.getUnsyncedRecords(
-            ownerUserId: any(named: 'ownerUserId'),
-          ),
-        ).thenAnswer((_) async => <LocalPatientEntry>[]);
-
-        expect(await repo.pendingForeignRecordsForReview(), isEmpty);
-        verify(() => localDb.getUnsyncedRecords(ownerUserId: null)).called(1);
-
-        stubLogin();
-        await repo.login(email: 'doc@hwb.org', password: 'x');
-        await repo.pendingForeignRecordsForReview();
-        verify(() => localDb.getUnsyncedRecords(ownerUserId: '42')).called(1);
-      },
-    );
-
-    test(
-      'pendingForeignEmergencyLogsForReview consulta con el id de la sesión',
-      () async {
-        when(
-          () => localDb.pendingEmergencyAccessLogs(
-            ownerUserId: any(named: 'ownerUserId'),
-          ),
-        ).thenAnswer((_) async => <Map<String, Object?>>[]);
-
-        expect(await repo.pendingForeignEmergencyLogsForReview(), isEmpty);
-        verify(
-          () => localDb.pendingEmergencyAccessLogs(ownerUserId: null),
-        ).called(1);
-
-        stubLogin();
-        await repo.login(email: 'doc@hwb.org', password: 'x');
-        await repo.pendingForeignEmergencyLogsForReview();
-        verify(
-          () => localDb.pendingEmergencyAccessLogs(ownerUserId: '42'),
-        ).called(1);
-      },
-    );
-
-    test(
-      'discardForeignPendingData borra la base, la llave y el último usuario',
-      () async {
-        await repo.discardForeignPendingData();
-
-        verify(() => localDb.clearAll()).called(1);
-        verify(() => localDb.destroyEncryptionKey()).called(1);
-        verify(
-          () => storage.delete(key: AuthRepository.lastUserIdKey),
-        ).called(1);
-      },
-    );
-
-    test(
-      'discardForeignPendingData tolera que falle el borrado del usuario',
-      () async {
-        when(
-          () => storage.delete(key: AuthRepository.lastUserIdKey),
-        ).thenThrow(Exception('almacén no disponible'));
-
-        await expectLater(repo.discardForeignPendingData(), completes);
-        verify(() => localDb.destroyEncryptionKey()).called(1);
-      },
-    );
-  });
-
   group('getNfcKeyring()', () {
     test(
       'fuera de la ventana de sesión olvida el anillo y devuelve null',
@@ -1816,13 +1699,16 @@ void main() {
         () => storage.read(key: AuthRepository.tokenKey),
       ).thenAnswer((_) async => _docJwt());
       when(
+        () => storage.read(key: AuthRepository.sessionKey),
+      ).thenAnswer((_) async => null);
+      when(
         () => api.getJson(
           path: any(named: 'path'),
           headers: any(named: 'headers'),
         ),
       ).thenAnswer((_) async => _meResponse());
 
-      await repo.getCurrentUser();
+      await repo.restoreSession();
 
       final Map<String, String> sent =
           verify(
@@ -2078,6 +1964,37 @@ void main() {
         verifyNever(() => localDb.destroyEncryptionKey());
       },
     );
+
+    test(
+      'en web, invalidar la sesión con pendientes no borra sin avisar',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'expired-refresh');
+        when(
+          () => api.postJson(
+            path: '/api/v1/login/refresh',
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(ApiException('Expired', statusCode: 401));
+        when(
+          () =>
+              localDb.getUnsyncedCount(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => 2);
+        when(
+          () => localDb.getUnsyncedEmergencyLogCount(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => 0);
+
+        await webRepo.refreshAccessToken();
+
+        expect(webRepo.sessionExpired.value, isTrue);
+        expect(webRepo.webPendingOnInvalidation.value, equals(2));
+        verifyNever(() => localDb.clearAll());
+        verifyNever(() => localDb.destroyEncryptionKey());
+      },
+    );
   });
 
   group('logout()', () {
@@ -2221,6 +2138,363 @@ void main() {
         ),
       );
       expect(repo.hasToken, isFalse);
+    });
+  });
+
+  group('bloqueo local y fallback de getNfcKeyring', () {
+    test('isLocalLocked y setLocalLocked reflejan el estado de bloqueo', () {
+      expect(repo.isLocalLocked.value, isFalse);
+
+      repo.setLocalLocked(true);
+      expect(repo.isLocalLocked.value, isTrue);
+
+      repo.setLocalLocked(false);
+      expect(repo.isLocalLocked.value, isFalse);
+    });
+
+    test(
+      'getNfcKeyring consulta /users/me cuando hay token en caché pero no anillo guardado',
+      () async {
+        final String jwt = _validJwt('doc@hwb.org');
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenAnswer((_) async => jwt);
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => _refreshJwt());
+        when(
+          () => storage.read(key: AuthRepository.nfcKeyringKey),
+        ).thenAnswer((_) async => null);
+        when(
+          () => storage.read(key: AuthRepository.nfcKeyKey),
+        ).thenAnswer((_) async => null);
+
+        when(
+          () => api.getJson(
+            path: '/api/v1/users/me',
+            headers: any(named: 'headers'),
+          ),
+        ).thenAnswer(
+          (_) async => <String, dynamic>{
+            ..._meResponse(),
+            'nfc_keyring': <String, dynamic>{'1': 'DD' * 32},
+            'nfc_key_version': 1,
+          },
+        );
+
+        await repo.getAccessToken();
+        final NfcKeyring? keyring = await repo.getNfcKeyring();
+
+        expect(keyring, isNotNull);
+        expect(keyring!.keyFor(1), 'DD' * 32);
+      },
+    );
+  });
+
+  group('revocaciones pendientes y flushPendingRevocations()', () {
+    const String pendingKey = 'hwb_pending_logout_tokens';
+
+    test(
+      'getPendingRevocations decodifica tokens no vacíos y flushPendingRevocations los envía y limpia',
+      () async {
+        when(
+          () => storage.read(key: pendingKey),
+        ).thenAnswer((_) async => jsonEncode(<String>['rt-1', '', 'rt-2']));
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{});
+
+        final List<String> pending = await repo.getPendingRevocations();
+        expect(pending, equals(<String>['rt-1', 'rt-2']));
+
+        await repo.flushPendingRevocations();
+
+        verify(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'rt-1'},
+          ),
+        ).called(1);
+        verify(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'rt-2'},
+          ),
+        ).called(1);
+        verify(() => storage.delete(key: pendingKey)).called(1);
+      },
+    );
+
+    test(
+      'flushPendingRevocations descarta tokens con 400/401/422 y conserva los que fallan por red o 500',
+      () async {
+        when(() => storage.read(key: pendingKey)).thenAnswer(
+          (_) async => jsonEncode(<String>['rt-401', 'rt-500', 'rt-err']),
+        );
+
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'rt-401'},
+          ),
+        ).thenThrow(ApiException('invalid', statusCode: 401));
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'rt-500'},
+          ),
+        ).thenThrow(ApiException('server error', statusCode: 500));
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'rt-err'},
+          ),
+        ).thenThrow(Exception('socket closed'));
+
+        await repo.flushPendingRevocations();
+
+        verify(
+          () => storage.write(
+            key: pendingKey,
+            value: jsonEncode(<String>['rt-500', 'rt-err']),
+          ),
+        ).called(1);
+        verifyNever(() => storage.delete(key: pendingKey));
+      },
+    );
+
+    test(
+      'flushPendingRevocations ignora errores del almacén al persistir o borrar',
+      () async {
+        when(
+          () => storage.read(key: pendingKey),
+        ).thenAnswer((_) async => jsonEncode(<String>['rt-ok']));
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => storage.delete(key: pendingKey),
+        ).thenThrow(Exception('storage locked'));
+
+        await expectLater(repo.flushPendingRevocations(), completes);
+      },
+    );
+
+    test(
+      '_enqueuePendingRevocation captura errores de escritura en storage durante logout offline',
+      () async {
+        final String jwt = _validJwt('a@b.com');
+        when(
+          () => api.postForm(
+            path: any(named: 'path'),
+            form: any(named: 'form'),
+          ),
+        ).thenAnswer(
+          (_) async => <String, dynamic>{
+            'access_token': jwt,
+            'refresh_token': 'r-fail-write',
+          },
+        );
+        when(
+          () => api.getJson(
+            path: any(named: 'path'),
+            headers: any(named: 'headers'),
+          ),
+        ).thenAnswer((_) async => _meResponse());
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(ApiException('offline', statusCode: 500));
+        when(
+          () => storage.write(
+            key: pendingKey,
+            value: any(named: 'value'),
+          ),
+        ).thenThrow(Exception('write error'));
+
+        await repo.login(email: 'a@b.com', password: 'x');
+        await expectLater(repo.logout(), completes);
+      },
+    );
+  });
+
+  group('logout() — rutas de respaldo y manejo de errores', () {
+    test(
+      'logout solo con refresh_token (sin access_token) revoca en /api/v1/logout',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenAnswer((_) async => null);
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'only-refresh-token');
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{});
+
+        await repo.logout();
+
+        verify(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: <String, dynamic>{'refresh_token': 'only-refresh-token'},
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'logout solo con refresh_token encola revocación si falla /api/v1/logout',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenAnswer((_) async => null);
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'only-refresh-offline');
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(Exception('sin red'));
+
+        await repo.logout();
+
+        verify(
+          () => storage.write(
+            key: 'hwb_pending_logout_tokens',
+            value: jsonEncode(<String>['only-refresh-offline']),
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'logout con access_token expirado continúa si el refresh previo lanza excepción',
+      () async {
+        final String expiredJwt = _buildJwt(<String, dynamic>{
+          'sub': 'a@b.com',
+          'exp':
+              DateTime.now()
+                  .subtract(const Duration(hours: 2))
+                  .millisecondsSinceEpoch ~/
+              1000,
+        });
+
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenAnswer((_) async => expiredJwt);
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'rt-expired');
+        when(
+          () => api.postJson(
+            path: '/api/v1/login/refresh',
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(Exception('fallo inesperado al refrescar'));
+        when(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{});
+
+        await repo.logout();
+
+        verify(
+          () => api.postJson(
+            path: '/api/v1/logout',
+            headers: <String, String>{'Authorization': 'Bearer $expiredJwt'},
+            body: <String, dynamic>{'refresh_token': 'rt-expired'},
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'logout captura error inesperado al leer tokenKey y limpia la sesión',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenThrow(Exception('error leyendo tokenKey'));
+
+        await expectLater(repo.logout(), completes);
+
+        expect(repo.hasToken, isFalse);
+        verify(() => storage.delete(key: AuthRepository.tokenKey)).called(1);
+      },
+    );
+
+    test(
+      'logout captura excepción inesperada tras leer refreshToken y encola la revocación pendiente',
+      () async {
+        final String overflowExpJwt = _buildJwt(<String, dynamic>{
+          'sub': 'a@b.com',
+          'exp': 90000000000000,
+        });
+
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenAnswer((_) async => overflowExpJwt);
+        when(
+          () => storage.read(key: AuthRepository.refreshKey),
+        ).thenAnswer((_) async => 'rt-unexpected-error');
+
+        await repo.logout();
+
+        verify(
+          () => storage.write(
+            key: 'hwb_pending_logout_tokens',
+            value: jsonEncode(<String>['rt-unexpected-error']),
+          ),
+        ).called(1);
+        expect(repo.hasToken, isFalse);
+      },
+    );
+  });
+
+  group('contador persistente de intentos de desbloqueo', () {
+    test('incrementa, lee y reinicia en el almacén seguro', () async {
+      String? stored;
+      when(
+        () => storage.read(key: AuthRepository.lockFailedAttemptsKey),
+      ).thenAnswer((_) async => stored);
+      when(
+        () => storage.write(
+          key: AuthRepository.lockFailedAttemptsKey,
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((inv) async {
+        stored = inv.namedArguments[#value] as String?;
+      });
+      when(
+        () => storage.delete(key: AuthRepository.lockFailedAttemptsKey),
+      ).thenAnswer((_) async {
+        stored = null;
+      });
+
+      expect(await repo.getLockFailures(), 0);
+      expect(await repo.incrementLockFailures(), 1);
+      expect(await repo.incrementLockFailures(), 2);
+      expect(await repo.getLockFailures(), 2);
+
+      await repo.resetLockFailures();
+      expect(await repo.getLockFailures(), 0);
     });
   });
 }

@@ -471,7 +471,9 @@ void main() {
       expect(find.text('—'), findsWidgets);
     });
 
-    testWidgets('shows chronic count when conditions exist', (tester) async {
+    testWidgets('shows chronic condition names when conditions exist', (
+      tester,
+    ) async {
       final draft = _baseRecord(
         background: BackgroundHistory(
           chronicConditions: [
@@ -483,7 +485,9 @@ void main() {
       await tester.pumpWidget(_buildWidget(draft: draft));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('2'), findsWidgets);
+      expect(find.text('Diabetes tipo 2'), findsOneWidget);
+      expect(find.text('Hipertensión'), findsOneWidget);
+      expect(find.textContaining('registros'), findsNothing);
     });
 
     testWidgets('shows personalHistory text in mini-row when present', (
@@ -517,13 +521,16 @@ void main() {
       expect(called, isTrue);
     });
 
-    testWidgets('shows medication count when medications exist', (
+    testWidgets('shows medication names when medications exist', (
       tester,
     ) async {
       final draft = _baseRecord(
         background: BackgroundHistory(
           medications: [
-            MedicationStatementItem(medicationName: 'Metformina'),
+            MedicationStatementItem(
+              medicationName: 'Metformina',
+              dosage: '850 mg',
+            ),
             MedicationStatementItem(medicationName: 'Losartán'),
           ],
         ),
@@ -531,10 +538,12 @@ void main() {
       await tester.pumpWidget(_buildWidget(draft: draft));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('2'), findsWidgets);
+      expect(find.text('Metformina — 850 mg'), findsOneWidget);
+      expect(find.text('Losartán'), findsOneWidget);
+      expect(find.textContaining('registros'), findsNothing);
     });
 
-    testWidgets('shows family history count when entries exist', (
+    testWidgets('shows family history condition names when entries exist', (
       tester,
     ) async {
       final draft = _baseRecord(
@@ -550,7 +559,8 @@ void main() {
       await tester.pumpWidget(_buildWidget(draft: draft));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1'), findsWidgets);
+      expect(find.text('Cáncer colon'), findsOneWidget);
+      expect(find.textContaining('registros'), findsNothing);
     });
   });
 
@@ -627,9 +637,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final editButtons = find.textContaining('Editar');
-      expect(editButtons, findsWidgets);
-      await tester.tap(editButtons.first);
+      final measurementsEdit = find.descendant(
+        of: find.byKey(const ValueKey('measurements_header')),
+        matching: find.textContaining('Editar'),
+      );
+      expect(measurementsEdit, findsOneWidget);
+      await tester.tap(measurementsEdit);
       await tester.pumpAndSettle();
 
       expect(called, isTrue);
@@ -1127,12 +1140,14 @@ void main() {
             _buildWidget(draft: draftEs, locale: const Locale('es')),
           );
           await tester.pumpAndSettle();
+          expect(find.byType(ProfileTabSummary), findsOneWidget);
 
           final draftEn = _baseRecord(genderIdentity: code);
           await tester.pumpWidget(
             _buildWidget(draft: draftEn, locale: const Locale('en')),
           );
           await tester.pumpAndSettle();
+          expect(find.byType(ProfileTabSummary), findsOneWidget);
         }
       },
     );
@@ -1163,6 +1178,98 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(reassigned, isTrue);
+      },
+    );
+  });
+
+  group('Parentesco "Otro" (código 05) del cuidador —', () {
+    testWidgets(
+      'muestra "Otro (<detalle>)" en español cuando relationship es 05 y relationshipOther tiene texto',
+      (tester) async {
+        final draft = _baseRecord(
+          guardian: GuardianInfo(
+            name: 'Sofía Martínez',
+            relationship: '05',
+            relationshipOther: 'Tía materna',
+            phone: '3001112233',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildWidget(draft: draft, locale: const Locale('es')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Otro (Tía materna) · 3001112233', skipOffstage: false),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'muestra "Otro" sin paréntesis cuando relationship es 05 y relationshipOther está vacío o nulo',
+      (tester) async {
+        final draft = _baseRecord(
+          guardian: GuardianInfo(
+            name: 'Luis Gómez',
+            relationship: '05',
+            relationshipOther: '   ',
+            phone: '3004445566',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildWidget(draft: draft, locale: const Locale('es')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Otro · 3004445566', skipOffstage: false),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'muestra "Other (<detalle>)" y "Other" en inglés cuando relationship es 05',
+      (tester) async {
+        final withDetail = _baseRecord(
+          guardian: GuardianInfo(
+            name: 'Martha Díaz',
+            relationship: '05',
+            relationshipOther: 'Godmother',
+            phone: '3007778899',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildWidget(draft: withDetail, locale: const Locale('en')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Other (Godmother) · 3007778899', skipOffstage: false),
+          findsOneWidget,
+        );
+
+        final withoutDetail = _baseRecord(
+          guardian: GuardianInfo(
+            name: 'Pedro Díaz',
+            relationship: '05',
+            phone: '3009990011',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildWidget(draft: withoutDetail, locale: const Locale('en')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Other · 3009990011', skipOffstage: false),
+          findsOneWidget,
+        );
       },
     );
   });

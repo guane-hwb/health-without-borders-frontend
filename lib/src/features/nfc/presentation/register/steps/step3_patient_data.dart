@@ -23,6 +23,10 @@ const _kFocusedBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
   borderSide: BorderSide(color: AppColors.primary, width: 2),
 );
+const _kErrorBorder = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(10)),
+  borderSide: BorderSide(color: AppColors.error, width: 1.5),
+);
 const _kInputStyle = TextStyle(
   fontSize: 15,
   color: AppColors.textPrimary,
@@ -110,6 +114,7 @@ enum _PatientField {
   firstName,
   firstLast,
   dob,
+  biologicalSex,
   nationality,
   weight,
   height,
@@ -125,11 +130,16 @@ class Step3PatientData extends StatefulWidget {
     required this.onBack,
     required this.onContinue,
     this.unsavedInput,
+    this.readDevice,
   });
 
   final RegisterDraft draft;
   final VoidCallback onBack;
   final VoidCallback onContinue;
+
+  /// Reads the patient device's UID. Returns null when the device was refused
+  /// (the caller has said why). Defaults to reading the UID only.
+  final Future<String?> Function()? readDevice;
 
   /// Answers, while this step is on screen, whether it has unsaved input.
   final UnsavedInputProbe? unsavedInput;
@@ -320,13 +330,15 @@ class _Step3State extends State<Step3PatientData> {
     final s = AppStrings.of(context);
     setState(() => _scanningUid = true);
     try {
-      final uid = await NfcService.readDeviceUid();
+      final uid = await (widget.readDevice ?? NfcService.readDeviceUid)();
       if (mounted) {
         setState(() {
-          _patientUid.text = uid;
-          widget.draft.deviceUid = uid;
+          if (uid != null) {
+            _patientUid.text = uid;
+            widget.draft.deviceUid = uid;
+            _fieldErrors.remove(_PatientField.uid);
+          }
           _scanningUid = false;
-          _fieldErrors.remove(_PatientField.uid);
         });
       }
     } on NfcNotAvailableException {
@@ -386,6 +398,16 @@ class _Step3State extends State<Step3PatientData> {
       );
       fieldErrors[_PatientField.dob] = s.formFieldRequired;
     }
+    if (widget.draft.biologicalSex == null) {
+      entries.add(
+        SummaryEntry(
+          isEs ? 'Sexo biológico' : 'Biological sex',
+          field: _PatientField.biologicalSex,
+          fieldError: s.formFieldRequired,
+        ),
+      );
+      fieldErrors[_PatientField.biologicalSex] = s.formFieldRequired;
+    }
     requireText(_PatientField.city, _city, s.municipality);
     requireText(_PatientField.state, _stateCtrl, s.department);
 
@@ -393,7 +415,16 @@ class _Step3State extends State<Step3PatientData> {
     if (docError != null) reject(_PatientField.docNum, docError);
 
     final natCode = widget.draft.nationalityCode;
-    if (!kSupportedNationalityCodes.contains(natCode)) {
+    if (natCode == null || natCode.isEmpty) {
+      entries.add(
+        SummaryEntry(
+          s.nationality.replaceAll('*', '').trim(),
+          field: _PatientField.nationality,
+          fieldError: s.formFieldRequired,
+        ),
+      );
+      fieldErrors[_PatientField.nationality] = s.formFieldRequired;
+    } else if (!kSupportedNationalityCodes.contains(natCode)) {
       reject(
         _PatientField.nationality,
         isEs
@@ -470,7 +501,7 @@ class _Step3State extends State<Step3PatientData> {
       d.isBloodTypeCertified = false;
     }
 
-    d.nationalityName = countryDisplay(d.nationalityCode).name(isEs: isEs);
+    d.nationalityName = countryDisplay(d.nationalityCode!).name(isEs: isEs);
 
     d.weight = _weight.text.trim().isEmpty ? null : parseWeight(_weight.text);
     d.height = _height.text.trim().isEmpty ? null : parseHeight(_height.text);
@@ -796,7 +827,11 @@ class _Step3State extends State<Step3PatientData> {
                     value: d.biologicalSex,
                     options: sex,
                     required: true,
-                    onChanged: (v) => setState(() => d.biologicalSex = v),
+                    errorText: _fieldErrors[_PatientField.biologicalSex],
+                    onChanged: (v) => setState(() {
+                      d.biologicalSex = v;
+                      _fieldErrors.remove(_PatientField.biologicalSex);
+                    }),
                   ),
                   const SizedBox(height: 12),
                   _StyledDropdown<String>(
@@ -811,6 +846,8 @@ class _Step3State extends State<Step3PatientData> {
                     value: d.nationalityCode,
                     items: nat,
                     required: true,
+                    hint: isEs ? 'Seleccione...' : 'Select...',
+                    errorText: _fieldErrors[_PatientField.nationality],
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {
@@ -1134,6 +1171,8 @@ class _StyledDropdown<T> extends StatefulWidget {
     required this.items,
     required this.onChanged,
     this.required = false,
+    this.hint,
+    this.errorText,
   });
 
   final String label;
@@ -1141,6 +1180,8 @@ class _StyledDropdown<T> extends StatefulWidget {
   final Map<T, String> items;
   final ValueChanged<T?> onChanged;
   final bool required;
+  final String? hint;
+  final String? errorText;
 
   @override
   State<_StyledDropdown<T>> createState() => _StyledDropdownState<T>();
@@ -1152,6 +1193,7 @@ class _StyledDropdownState<T> extends State<_StyledDropdown<T>> {
   @override
   Widget build(BuildContext context) {
     final selectedLabel = widget.items[widget.value] ?? '';
+    final hasError = widget.errorText != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1193,25 +1235,29 @@ class _StyledDropdownState<T> extends State<_StyledDropdown<T>> {
                     }
                   },
                   child: InputDecorator(
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       filled: true,
                       fillColor: AppColors.white,
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(
+                      contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
                       ),
-                      enabledBorder: _kEnabledBorder,
-                      focusedBorder: _kFocusedBorder,
-                      border: _kEnabledBorder,
+                      enabledBorder: hasError ? _kErrorBorder : _kEnabledBorder,
+                      focusedBorder: hasError ? _kErrorBorder : _kFocusedBorder,
+                      border: hasError ? _kErrorBorder : _kEnabledBorder,
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
                           child: Text(
-                            selectedLabel,
-                            style: _kInputStyle,
+                            selectedLabel.isEmpty
+                                ? (widget.hint ?? '')
+                                : selectedLabel,
+                            style: selectedLabel.isEmpty
+                                ? _kHintStyle
+                                : _kInputStyle,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1246,6 +1292,13 @@ class _StyledDropdownState<T> extends State<_StyledDropdown<T>> {
             );
           },
         ),
+        if (hasError) ...[
+          const SizedBox(height: 6),
+          Text(
+            widget.errorText!,
+            style: const TextStyle(fontSize: 12, color: AppColors.error),
+          ),
+        ],
       ],
     );
   }
@@ -1278,7 +1331,8 @@ class _StyledDateField extends StatelessWidget {
         onTap: () async {
           final picked = await showDatePicker(
             context: context,
-            initialDate: value ?? DateTime(2000),
+            initialDate: value ?? DateTime.now(),
+            initialDatePickerMode: DatePickerMode.year,
             firstDate: DateTime(1900),
             lastDate: DateTime.now(),
           );
@@ -1323,6 +1377,7 @@ class _ChipSelector extends StatelessWidget {
     required this.onChanged,
     this.required = false,
     this.allowDeselect = false,
+    this.errorText,
   });
 
   final String label;
@@ -1331,6 +1386,7 @@ class _ChipSelector extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final bool required;
   final bool allowDeselect;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -1360,7 +1416,9 @@ class _ChipSelector extends StatelessWidget {
                   border: Border.all(
                     color: selected
                         ? AppColors.primary
-                        : const Color(0xFFB0B8C4),
+                        : (errorText != null
+                              ? AppColors.error
+                              : const Color(0xFFB0B8C4)),
                     width: selected ? 2 : 1.5,
                   ),
                   boxShadow: selected
@@ -1385,6 +1443,13 @@ class _ChipSelector extends StatelessWidget {
             );
           }).toList(),
         ),
+        if (errorText != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            errorText!,
+            style: const TextStyle(fontSize: 12, color: AppColors.error),
+          ),
+        ],
       ],
     );
   }

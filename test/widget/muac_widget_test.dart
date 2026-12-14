@@ -258,6 +258,8 @@ void main() {
       ..firstName = 'Lucía'
       ..firstLastName = 'Pérez'
       ..dob = dob
+      ..biologicalSex = 'F'
+      ..nationalityCode = 'COL'
       ..addressCity = 'Riohacha'
       ..addressState = 'La Guajira';
 

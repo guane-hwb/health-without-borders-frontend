@@ -720,6 +720,53 @@ void main() {
       expect(patient.written, isNotNull);
     });
 
+    Future<_FakeNdef> writeNew(HwbTag tag) async {
+      await _service(
+        codec,
+        tag,
+      ).writeGuardianRecord(buildFit: fit, patientId: 'p-ana', newDevice: true);
+      return tag.ndef! as _FakeNdef;
+    }
+
+    test('un dispositivo nuevo con datos que ninguna llave abre se rechaza '
+        '(puede ser de otro paciente)', () async {
+      decodesTo(null);
+      final guardian = _chipWith(kHwbGuardianMimeType, Uint8List.fromList([7]));
+      final patient = _chipWith(kHwbNdefMimeType, Uint8List.fromList([1]));
+
+      await expectLater(
+        writeNew(guardian),
+        throwsA(
+          isA<NfcDeviceInUseException>()
+              .having((e) => e.unreadable, 'unreadable', isTrue)
+              .having((e) => e.patientDevice, 'patientDevice', isFalse),
+        ),
+      );
+      await expectLater(
+        writeNew(patient),
+        throwsA(
+          isA<NfcDeviceInUseException>()
+              .having((e) => e.unreadable, 'unreadable', isTrue)
+              .having((e) => e.patientDevice, 'patientDevice', isTrue),
+        ),
+      );
+      expect((guardian.ndef! as _FakeNdef).written, isNull);
+      expect((patient.ndef! as _FakeNdef).written, isNull);
+    });
+
+    test('un dispositivo nuevo en blanco o con la copia del mismo menor se '
+        'graba', () async {
+      decodesTo(<String, dynamic>{'patientId': 'p-ana'});
+
+      final blank = await writeNew(_blankChip());
+      final own = await writeNew(
+        _chipWith(kHwbGuardianMimeType, Uint8List.fromList([7])),
+      );
+
+      expect(blank.written, isNotNull);
+      expect(own.written, isNotNull);
+    });
+
     test('una copia sin patientId no se puede atribuir: se graba', () async {
       decodesTo(<String, dynamic>{'patientInfo': <String, dynamic>{}});
 
@@ -740,6 +787,13 @@ void main() {
     });
 
     test('NfcDeviceInUseException se describe', () {
+      expect(
+        NfcDeviceInUseException(
+          patientDevice: true,
+          unreadable: true,
+        ).toString(),
+        contains('no key in the ring'),
+      );
       expect(
         NfcDeviceInUseException(patientDevice: true).toString(),
         contains('patient device'),
@@ -854,6 +908,142 @@ void main() {
   // readHwbChip — un solo tap, cualquiera de los dos chips
   // ══════════════════════════════════════════════════════════════════════════
 
+  group('writeTriagePayload en un dispositivo nuevo', () {
+    const Map<String, dynamic> ana = <String, dynamic>{
+      'fn': 'Ana',
+      'ln': 'Pérez',
+      'dob': '2019-04-02',
+      'docT': 'RC',
+      'docN': '123',
+    };
+
+    void decodesTo(Map<String, dynamic>? data) {
+      when(
+        () => codec.decodeDetailed(any(), extraAad: any(named: 'extraAad')),
+      ).thenAnswer(
+        (_) async => data == null
+            ? null
+            : NfcDecodeResult(data: data, keyVersion: 0, hadHeader: false),
+      );
+    }
+
+    setUp(() {
+      when(
+        () => codec.encode(any(), extraAad: any(named: 'extraAad')),
+      ).thenAnswer((_) async => Uint8List.fromList([1, 2, 3]));
+    });
+
+    Future<_FakeNdef> write(HwbTag tag, {bool newDevice = true}) async {
+      await _service(codec, tag).writeTriagePayload(ana, newDevice: newDevice);
+      return tag.ndef! as _FakeNdef;
+    }
+
+    test('graba sobre un dispositivo en blanco', () async {
+      expect((await write(_blankChip())).written, isNotNull);
+    });
+
+    test(
+      'graba sobre el triage de la misma persona (registro reintentado)',
+      () async {
+        decodesTo(<String, dynamic>{
+          ...ana,
+          'fn': ' ANA ',
+          'dob': '2019-04-02T00:00:00',
+        });
+
+        final ndef = await write(
+          _chipWith(kHwbNdefMimeType, Uint8List.fromList([1])),
+        );
+
+        expect(ndef.written, isNotNull);
+      },
+    );
+
+    test('rechaza el dispositivo del paciente de otra persona', () async {
+      decodesTo(<String, dynamic>{...ana, 'fn': 'Luis', 'docN': '456'});
+      final tag = _chipWith(kHwbNdefMimeType, Uint8List.fromList([1]));
+
+      await expectLater(
+        write(tag),
+        throwsA(
+          isA<NfcDeviceInUseException>()
+              .having((e) => e.patientDevice, 'patientDevice', isTrue)
+              .having((e) => e.unreadable, 'unreadable', isFalse),
+        ),
+      );
+      expect((tag.ndef! as _FakeNdef).written, isNull);
+    });
+
+    test('rechaza la copia de un dispositivo del cuidador', () async {
+      decodesTo(<String, dynamic>{'patientId': 'p-ana'});
+      final tag = _chipWith(kHwbGuardianMimeType, Uint8List.fromList([7]));
+
+      await expectLater(
+        write(tag),
+        throwsA(
+          isA<NfcDeviceInUseException>().having(
+            (e) => e.patientDevice,
+            'patientDevice',
+            isFalse,
+          ),
+        ),
+      );
+      expect((tag.ndef! as _FakeNdef).written, isNull);
+    });
+
+    test('rechaza datos que ninguna llave abre (triage o cuidador)', () async {
+      decodesTo(null);
+
+      for (final String mime in <String>[
+        kHwbNdefMimeType,
+        kHwbGuardianMimeType,
+      ]) {
+        final tag = _chipWith(mime, Uint8List.fromList([1]));
+        await expectLater(
+          write(tag),
+          throwsA(
+            isA<NfcDeviceInUseException>().having(
+              (e) => e.unreadable,
+              'unreadable',
+              isTrue,
+            ),
+          ),
+        );
+        expect((tag.ndef! as _FakeNdef).written, isNull);
+      }
+    });
+
+    test('sin newDevice no compara: se reescribe el dispositivo propio aunque '
+        'su llave ya no esté', () async {
+      decodesTo(null);
+
+      final ndef = await write(
+        _chipWith(kHwbNdefMimeType, Uint8List.fromList([1])),
+        newDevice: false,
+      );
+
+      expect(ndef.written, isNotNull);
+    });
+
+    test('sameTriagePerson compara nombres, nacimiento y documento', () {
+      expect(NfcPayloadService.sameTriagePerson(ana, ana), isTrue);
+      expect(
+        NfcPayloadService.sameTriagePerson(ana, <String, dynamic>{
+          ...ana,
+          'docN': '124',
+        }),
+        isFalse,
+      );
+      expect(
+        NfcPayloadService.sameTriagePerson(ana, <String, dynamic>{
+          ...ana,
+          'dob': '2019-04-03',
+        }),
+        isFalse,
+      );
+    });
+  });
+
   group('readHwbChip', () {
     test('none cuando el chip está en blanco de fábrica', () async {
       final service = _service(codec, _blankChip());
@@ -957,7 +1147,7 @@ void main() {
       ).called(1);
     });
 
-    test('none cuando el cuidador no se puede descifrar', () async {
+    test('unreadable cuando el cuidador no se puede descifrar', () async {
       when(
         () => codec.decodeDetailed(any(), extraAad: any(named: 'extraAad')),
       ).thenAnswer((_) async => null);
@@ -966,8 +1156,21 @@ void main() {
         _chipWith(kHwbGuardianMimeType, Uint8List.fromList([1])),
       );
       final result = await service.readHwbChip();
-      expect(result.kind, HwbChipKind.none);
+      expect(result.kind, HwbChipKind.unreadable);
       expect(result.guardianRecord, isNull);
+    });
+
+    test('unreadable cuando el triage no se puede descifrar', () async {
+      when(
+        () => codec.decodeDetailed(any(), extraAad: any(named: 'extraAad')),
+      ).thenAnswer((_) async => null);
+      final service = _service(
+        codec,
+        _chipWith(kHwbNdefMimeType, Uint8List.fromList([1])),
+      );
+      final result = await service.readHwbChip();
+      expect(result.kind, HwbChipKind.unreadable);
+      expect(result.triage, isNull);
     });
 
     test('conserva el UID aunque el chip no sea de HWB', () async {
@@ -1325,7 +1528,8 @@ void main() {
         readBack(ndef, uid: '99:88:77'),
         codec: v1Key,
       ).readHwbChip();
-      expect(copied.kind, HwbChipKind.none);
+      // Ilegible, no en blanco: no se toma como un dispositivo nuevo.
+      expect(copied.kind, HwbChipKind.unreadable);
     });
 
     test('rechaza la copia de otro paciente también en formato 2', () async {
@@ -1391,23 +1595,26 @@ void main() {
       expect(ndef.written, isNull);
     });
 
-    test('un registro externo dañado se lee como chip sin datos', () async {
-      final tag = HwbTag(
-        uid: kExpectedUid,
-        ndef: _FakeNdef(
-          maxSize: kNtag215MaxSize,
-          cachedMessage: NdefMessage(
-            records: <NdefRecord>[
-              buildExternalRecord(kHwbTriageV2Type, Uint8List(60)),
-            ],
+    test(
+      'un registro externo dañado se lee como ilegible, no en blanco',
+      () async {
+        final tag = HwbTag(
+          uid: kExpectedUid,
+          ndef: _FakeNdef(
+            maxSize: kNtag215MaxSize,
+            cachedMessage: NdefMessage(
+              records: <NdefRecord>[
+                buildExternalRecord(kHwbTriageV2Type, Uint8List(60)),
+              ],
+            ),
           ),
-        ),
-      );
+        );
 
-      final read = await writer(tag).readHwbChip();
+        final read = await writer(tag).readHwbChip();
 
-      expect(read.kind, HwbChipKind.none);
-    });
+        expect(read.kind, HwbChipKind.unreadable);
+      },
+    );
 
     test(
       'la lectura de triaje por separado también lee el formato 2',
@@ -1628,5 +1835,124 @@ void main() {
 
       expect(capturedAad(), isNull);
     });
+  });
+
+  group('casos borde de resiliencia y validación', () {
+    test(
+      'NfcPayloadTooLargeException muestra el hint adecuado según el chip',
+      () {
+        final ntag213 = NfcPayloadTooLargeException(
+          messageBytes: 200,
+          payloadBytes: 168,
+          chipCapacity: 144,
+        );
+        expect(ntag213.toString(), contains('NTAG213 detectado'));
+
+        final ntag216 = NfcPayloadTooLargeException(
+          messageBytes: 920,
+          payloadBytes: 888,
+          chipCapacity: 888,
+        );
+        expect(ntag216.toString(), endsWith('over.'));
+      },
+    );
+
+    test(
+      'ignora el error en el pre-cifrado y reintenta dentro del tap',
+      () async {
+        var calls = 0;
+        when(
+          () => codec.encode(any(), extraAad: any(named: 'extraAad')),
+        ).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) {
+            throw StateError('fallo transitorio antes del tap');
+          }
+          return Uint8List.fromList([1, 2, 3]);
+        });
+
+        final ndef = _FakeNdef(maxSize: kNtag215MaxSize);
+        final service = _service(codec, HwbTag(uid: kExpectedUid, ndef: ndef));
+
+        final result = await service.writeTriagePayload({'fn': 'Martha'});
+
+        expect(calls, 2);
+        expect(result.bytesWritten, 3);
+        expect(ndef.written, isNotNull);
+      },
+    );
+
+    test('guardianCopyPatientId devuelve null si patientId no es String', () {
+      expect(
+        NfcPayloadService.guardianCopyPatientId(<String, dynamic>{
+          'patientId': 12345,
+        }),
+        isNull,
+      );
+    });
+
+    test(
+      'devuelve unreadable si un registro v2 descifra pero su contenido no es CBOR válido',
+      () async {
+        const String hexKey =
+            '0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20';
+        final realCodec = NfcPayloadCodec.fromKeyring(
+          keyring: NfcKeyring.single(hexKey),
+        );
+
+        final sealedCorruptCbor = await realCodec.seal(
+          Uint8List.fromList(<int>[0xFF, 0x00, 0x01]),
+        );
+
+        final tag = HwbTag(
+          uid: kExpectedUid,
+          ndef: _FakeNdef(
+            maxSize: kNtag215MaxSize,
+            cachedMessage: NdefMessage(
+              records: <NdefRecord>[
+                buildExternalRecord(kHwbTriageV2Type, sealedCorruptCbor),
+              ],
+            ),
+          ),
+        );
+
+        final service = NfcPayloadService(
+          codec: realCodec,
+          tagSource: _FakeTagSource.tag(tag),
+          writeFormat: NfcPayloadFormat.v2,
+        );
+
+        final result = await service.readHwbChip();
+        expect(result.kind, HwbChipKind.unreadable);
+      },
+    );
+
+    test(
+      'writeGuardianRecord acepta expectedUid coincidente con distinto formato',
+      () async {
+        when(
+          () => codec.encode(any(), extraAad: any(named: 'extraAad')),
+        ).thenAnswer((_) async => Uint8List.fromList([1, 2, 3]));
+
+        final ndef = _FakeNdef(maxSize: 888);
+        final service = _service(codec, HwbTag(uid: 'ab:cd:ef', ndef: ndef));
+
+        final result = await service.writeGuardianRecord(
+          expectedUid: 'AB-CD-EF',
+          buildFit: (int budget) => const GuardianPayloadFit(
+            payload: {'a': 1},
+            includedConsultations: 0,
+            includedVaccines: 0,
+            totalConsultations: 0,
+            totalVaccines: 0,
+            estimatedBytes: 3,
+            fits: true,
+          ),
+        );
+
+        expect(result.uid, 'ab:cd:ef');
+        expect(ndef.written, isNotNull);
+      },
+    );
   });
 }

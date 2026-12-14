@@ -494,7 +494,8 @@ void main() {
       await tester.pumpWidget(_buildApp(patient: _fakePatient()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Fecha y hora (ISO 8601)'), findsOneWidget);
+      expect(find.text('Fecha y hora'), findsOneWidget);
+      expect(find.textContaining('ISO'), findsNothing);
       expect(find.text('Contexto de atención'), findsOneWidget);
       expect(find.text('Evaluación clínica'), findsOneWidget);
       expect(find.text('Diagnósticos & Egreso'), findsOneWidget);
@@ -558,7 +559,7 @@ void main() {
       expect(find.textContaining('alergia'), findsNothing);
     });
 
-    testWidgets('con alergias muestra contador en badge del paciente', (
+    testWidgets('con alergias muestra alérgenos y reacción en la franja fija', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -566,7 +567,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 alergia'), findsOneWidget);
+      expect(
+        find.textContaining('Penicilina', findRichText: true),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Urticaria', findRichText: true),
+        findsWidgets,
+      );
+      expect(find.textContaining('1 alergia'), findsNothing);
     });
 
     testWidgets('campos de evaluación clínica tienen los hints correctos', (
@@ -868,23 +877,32 @@ void main() {
         },
       );
 
-      testWidgets('Badge de alergias del paciente renderiza plural en inglés', (
-        tester,
-      ) async {
-        final patientWithAllergies = _fakePatient(
-          allergies: [
-            AllergyInfo(category: '01', allergen: 'Penicilina'),
-            AllergyInfo(category: '02', allergen: 'Maní'),
-          ],
-        );
+      testWidgets(
+        'Franja de alergias del paciente muestra alérgenos en inglés',
+        (tester) async {
+          final patientWithAllergies = _fakePatient(
+            allergies: [
+              AllergyInfo(category: '01', allergen: 'Penicilina'),
+              AllergyInfo(category: '02', allergen: 'Maní'),
+            ],
+          );
 
-        await tester.pumpWidget(
-          _buildApp(patient: patientWithAllergies, locale: 'en'),
-        );
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            _buildApp(patient: patientWithAllergies, locale: 'en'),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.textContaining('2 allergies'), findsOneWidget);
-      });
+          expect(
+            find.textContaining('Allergies:', findRichText: true),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('Penicilina', findRichText: true),
+            findsWidgets,
+          );
+          expect(find.textContaining('Maní', findRichText: true), findsWidgets);
+        },
+      );
     },
   );
 
@@ -1040,6 +1058,69 @@ void main() {
 
         expect(captured[1], session.id);
         expect(captured[2], session.organizationId);
+      },
+    );
+
+    testWidgets(
+      'prellena número de documento válido y nombre de organización del usuario autenticado',
+      (tester) async {
+        final scope = _defaultScope();
+        final session = _MockUserSession();
+        when(() => session.id).thenReturn('u-10');
+        when(() => session.organizationId).thenReturn('org-10');
+        when(() => session.documentType).thenReturn('CC');
+        when(() => session.documentNumber).thenReturn('  1098765432  ');
+        when(() => session.fullName).thenReturn('Dra. Sofía Méndez');
+        when(
+          () => session.organizationName,
+        ).thenReturn('  Clínica del Norte  ');
+        final auth = scope.authRepository as _MockAuthRepository;
+        when(() => auth.currentUser).thenReturn(session);
+
+        await tester.pumpWidget(
+          _buildApp(patient: _fakePatient(), scope: scope),
+        );
+        await tester.pumpAndSettle();
+
+        final values = tester
+            .widgetList<TextField>(find.byType(TextField))
+            .map((tf) => tf.controller?.text ?? '')
+            .toList();
+
+        expect(values, contains('1098765432'));
+        expect(values, contains('Dra. Sofía Méndez'));
+        expect(values, contains('Clínica del Norte'));
+      },
+    );
+
+    testWidgets(
+      'ignora documentos placeholder (1000001 o dígitos repetidos 222222) al prellenar',
+      (tester) async {
+        for (final invalidDoc in <String>['1000001', '222222']) {
+          final scope = _defaultScope();
+          final session = _MockUserSession();
+          when(() => session.id).thenReturn('u-11');
+          when(() => session.organizationId).thenReturn('org-11');
+          when(() => session.documentType).thenReturn('CC');
+          when(() => session.documentNumber).thenReturn(invalidDoc);
+          when(() => session.fullName).thenReturn('Dr. Placeholder');
+          when(() => session.organizationName).thenReturn('   ');
+          final auth = scope.authRepository as _MockAuthRepository;
+          when(() => auth.currentUser).thenReturn(session);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            _buildApp(patient: _fakePatient(), scope: scope),
+          );
+          await tester.pumpAndSettle();
+
+          final values = tester
+              .widgetList<TextField>(find.byType(TextField))
+              .map((tf) => tf.controller?.text ?? '')
+              .toList();
+
+          expect(values, isNot(contains(invalidDoc)));
+        }
       },
     );
   });
@@ -1463,7 +1544,8 @@ void main() {
         await tester.pumpWidget(_buildApp(patient: patientUnknownSex));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('2010-01-01 · X'), findsOneWidget);
+        expect(find.textContaining('años · X'), findsOneWidget);
+        expect(find.textContaining('2010-01-01'), findsNothing);
       },
     );
   });

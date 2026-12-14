@@ -21,7 +21,6 @@ import 'package:health_without_borders_frontend/src/features/auth/domain/user_se
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/patient_profile_screen.dart';
 import 'package:health_without_borders_frontend/src/features/sync/presentation/sync_queue_screen.dart';
-import 'package:health_without_borders_frontend/src/shared/widgets/screen_bottom_handle.dart';
 
 class MockLocalDatabase extends Mock implements LocalDatabase {}
 
@@ -1024,26 +1023,6 @@ void main() {
     });
   });
 
-  group('SyncQueueScreen – ScreenBottomHandle', () {
-    testWidgets('ScreenBottomHandle siempre se renderiza', (tester) async {
-      when(
-        () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
-      ).thenAnswer((_) async => []);
-
-      await tester.pumpWidget(
-        buildTestApp(
-          child: const SyncQueueScreen(),
-          db: db,
-          syncEngine: syncEngine,
-          reachability: reachability,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ScreenBottomHandle), findsOneWidget);
-    });
-  });
-
   group('SyncQueueScreen – navegación', () {
     testWidgets('el botón back hace pop de la pantalla al presionarse', (
       tester,
@@ -1429,7 +1408,7 @@ void main() {
     );
 
     testWidgets(
-      'handles HTTP 403 and HTTP 422 error messages in cards (ES & EN)',
+      'handles HTTP 403 and HTTP 422 error messages without jargon or retry button',
       (tester) async {
         when(
           () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
@@ -1459,11 +1438,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Acceso denegado (403)'), findsOneWidget);
-        expect(
-          find.textContaining('Error de validación (422)'),
-          findsOneWidget,
-        );
+        final s = AppStrings.forTesting('es');
+        expect(find.text(s.syncErrorForbidden), findsOneWidget);
+        expect(find.text(s.syncErrorValidation), findsOneWidget);
+        expect(find.textContaining('403'), findsNothing);
+        expect(find.textContaining('422'), findsNothing);
+        expect(find.textContaining('backend'), findsNothing);
+        expect(find.textContaining('Sync'), findsNothing);
+        expect(find.text(s.syncNow), findsNothing);
+        expect(find.text(s.review), findsNWidgets(2));
       },
     );
 
@@ -2056,5 +2039,138 @@ void main() {
       );
       expect(find.text('Copiar datos'), findsNothing);
     });
+
+    testWidgets('el motivo de descarte no admite más de 40 caracteres', (
+      tester,
+    ) async {
+      final clinicalEntry = makeClinicalEntry();
+      when(
+        () => db.logEmergencyAccess(
+          patientUid: any(named: 'patientUid'),
+          patientName: any(named: 'patientName'),
+          userId: any(named: 'userId'),
+          ownerUserId: any(named: 'ownerUserId'),
+          organizationId: any(named: 'organizationId'),
+          reason: any(named: 'reason'),
+        ),
+      ).thenAnswer((_) async {});
+      when(
+        () => db.deleteRecord(clinicalEntry.patientId),
+      ).thenAnswer((_) async {});
+
+      await openDeleteDialog(tester, clinicalEntry);
+
+      const longReason =
+          'Registro duplicado por error, la niña ya estaba registrada en otra brigada';
+      await tester.enterText(find.byType(TextField), longReason);
+      await tester.tap(find.text('Eliminar'));
+      await tester.pumpAndSettle();
+
+      final capturedReason =
+          verify(
+                () => db.logEmergencyAccess(
+                  patientUid: clinicalEntry.deviceUid,
+                  patientName: clinicalEntry.patientName,
+                  userId: any(named: 'userId'),
+                  ownerUserId: any(named: 'ownerUserId'),
+                  organizationId: any(named: 'organizationId'),
+                  reason: captureAny(named: 'reason'),
+                ),
+              ).captured.single
+              as String;
+
+      expect(capturedReason.length, lessThanOrEqualTo(64));
+      expect(
+        capturedReason,
+        'discard_clinical_data: ${longReason.substring(0, 40)}',
+      );
+    });
   });
+
+  group(
+    'SyncQueueScreen – auditoría con usuario autenticado al borrar datos clínicos',
+    () {
+      testWidgets(
+        'propaga userId, ownerUserId y organizationId de currentUser a logEmergencyAccess',
+        (tester) async {
+          final clinicalEntry = makeClinicalEntry();
+          final activeUser = UserSession(
+            id: 'user-audit-99',
+            email: 'doctor@hwb.org',
+            fullName: 'Dra. Camila Ríos',
+            role: UserRole.doctor,
+            organizationId: 'org-audit-77',
+          );
+
+          final authedMock = MockAuthRepository();
+          when(() => authedMock.currentUser).thenReturn(activeUser);
+          when(
+            () => authedMock.sessionNotifier,
+          ).thenReturn(ValueNotifier<UserSession?>(activeUser));
+
+          when(
+            () => db.getUnsyncedRecords(ownerUserId: 'user-audit-99'),
+          ).thenAnswer((_) async => [clinicalEntry]);
+          when(
+            () => db.getSyncNotices(ownerUserId: 'user-audit-99'),
+          ).thenAnswer((_) async => <SyncNotice>[]);
+          when(
+            () => db.logEmergencyAccess(
+              patientUid: any(named: 'patientUid'),
+              patientName: any(named: 'patientName'),
+              userId: any(named: 'userId'),
+              ownerUserId: any(named: 'ownerUserId'),
+              organizationId: any(named: 'organizationId'),
+              reason: any(named: 'reason'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => db.deleteRecord(clinicalEntry.patientId),
+          ).thenAnswer((_) async {});
+
+          await tester.pumpWidget(
+            AppScope(
+              authRepository: authedMock,
+              userRepository: MockUserRepository(),
+              patientRepository: MockPatientRepository(),
+              localDatabase: db,
+              syncEngine: syncEngine,
+              statsRepository: StatsRepository(
+                apiClient: ApiClient(baseUrl: 'http://localhost'),
+                authRepository: authedMock,
+              ),
+              reachability: reachability,
+              child: const _LocaleWrapper(
+                locale: 'es',
+                child: MaterialApp(home: SyncQueueScreen()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byIcon(Icons.delete_outline));
+          await tester.pumpAndSettle();
+
+          await tester.enterText(
+            find.byType(TextField),
+            'Registro ingresado por error',
+          );
+          await tester.tap(find.text('Eliminar'));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => db.logEmergencyAccess(
+              patientUid: clinicalEntry.deviceUid,
+              patientName: clinicalEntry.patientName,
+              userId: 'user-audit-99',
+              ownerUserId: 'user-audit-99',
+              organizationId: 'org-audit-77',
+              reason: 'discard_clinical_data: Registro ingresado por error',
+            ),
+          ).called(1);
+          verify(() => db.deleteRecord(clinicalEntry.patientId)).called(1);
+        },
+      );
+    },
+  );
 }

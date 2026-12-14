@@ -9,42 +9,7 @@ Figma is the source of truth for all visual designs. Flutter code is the impleme
 Design tokens are centralized in:
 
 - `lib/src/design/tokens/app_colors.dart` — color palette.
-
-- `lib/src/design/theme/app_theme.dart` — ThemeData configuration.
-
-When deploying a new component, **always use tokens** instead of hardcoded values:
-
-```dart
-// ✅ Correct
-color: AppColors.primary,
-style: Theme.of(context).textTheme.bodyLarge,
-
-// ❌ Incorrect
-color: Color(0xFF00897B),
-fontSize: 16,
-```
-
-## Flujo de implementación recomendado
-
-1. **Extract tokens in Figma Dev Mode** — colors, font, spacing, borders.
-2. **Update `app_colors.dart` and `app_theme.dart`** if there are new values.
-3. **Build atomic widgets first** — buttons (`HwbButton`), inputs (`HwbTextField`), logo (`HwbLogo`) before screens.
-4. **Implement the screen** using existing widgets and theme tokens.
-5. **Validate on multiple sizes** — use the `MediaQuery` widget and test on at least two screen sizes (small phone and tablet).
-
-2.407
-# Figma to Flutter
-
-## Design Source of Truth
-
-Figma is the source of truth for all visual designs. Flutter code is the implementation; Figma design is the specification.
-
-## Design Tokens
-
-Design tokens are centralized in:
-
-- `lib/src/design/tokens/app_colors.dart` — color palette.
-- `lib/src/design/theme/app_theme.dart` — ThemeData configuration.
+- `lib/src/design/theme/app_theme.dart` — `ThemeData` configuration.
 
 When deploying a new component, **always use tokens** instead of hardcoded values:
 
@@ -62,40 +27,46 @@ fontSize: 16,
 
 1. **Extract tokens in Figma Dev Mode** — colors, font, spacing, borders.
 2. **Update `app_colors.dart` and `app_theme.dart`** if there are new values.
-3. **Build atomic widgets first** — buttons (`HwbButton`), inputs (`HwbTextField`), logo (`HwbLogo`) before screens.
-
-` .... **Build atomic widgets first** — buttons (`HwbButton`), inputs (`HwbTextField`), and logos (`HwbLogo``)`````````````````````````````````````````````````````````````````````````````````` 4. **Implement the screen** using existing widgets and theme tokens.
-
-5. **Validate on multiple sizes** — use the `MediaQuery` widget and test on at least two screen sizes (small phone and tablet).
+3. **Reuse existing shared widgets first** — check `lib/src/shared/widgets/` before creating new components.
+4. **Implement the screen** using shared widgets, `AdaptiveLayout` / `AdaptiveContent` / `AdaptiveTextScale`, and theme tokens.
+5. **Validate on multiple sizes** — test on at least two screen sizes (small phone and tablet) and with `200%` text scaling.
 
 ## Existing Shared Widgets
 
 Before creating a new widget, check `lib/src/shared/widgets/`:
 
-| Widget | File | Usage |
+| File | Main widgets / helpers | Usage |
 |---|---|---|
-| `HwbButton` | `hwb_button.dart` | Standard primary button |
-| `HwbTextField` | `hwb_text_field.dart` | HWB-styled text field |
-| `HwbLogo` | `hwb_logo.dart` | App logo |
-| `ScreenBottomHandle` | `screen_bottom_handle.dart` | Bottom handle for bottom sheets |
-| Widgets de formulario | `form_widgets.dart` | Form fields and sections |
+| `adaptive_layout.dart` | `AdaptiveLayout`, `AdaptiveContent`, `AdaptiveTextScale` | Responsive breakpoints (`600`, `840`, `1024` dp), centered max-width content, and tablet text scaling |
+| `discard_changes_dialog.dart` | `confirmDiscardChanges` | Confirmation dialog before discarding unsaved form or sheet edits |
+| `form_widgets.dart` | `LabeledTextField` | Accessible form fields and inputs |
+| `hwb_async_state_view.dart` | `HwbAsyncStateView` | Standard loading, empty, and error views |
+| `hwb_detail_row.dart` | `HwbDetailRow` | Label-value rows for clinical and administrative details |
+| `hwb_logo.dart` | `HwbLogo` | App logo |
+| `hwb_screen_header.dart` | `HwbScreenHeader` | Shared screen top header |
+| `locale_switcher.dart` | `LocaleSwitcher` | Accessible `ES / EN` language switcher |
 
-## Sheets and modals
+## Sheets and Modals
 
-The project uses bottom sheets extensively for inline editing. The standard structure is:
+The project uses modal bottom sheets (`showModalBottomSheet` with `isScrollControlled: true`) for inline editing, padded with `SafeArea` and `MediaQuery.viewInsetsOf(context).bottom` and guarded with `confirmDiscardChanges` from `discard_changes_dialog.dart`:
 
 ```dart
-showModalBottomSheet(
+showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => SheetScaffold(
-    title: 'Título del sheet',
-    child: MiFormulario(),
+  builder: (context) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: MiFormulario(),
+    ),
   ),
 );
 ```
-
-`SheetScaffold` is located in `lib/src/features/nfc/presentation/profile/shared/sheet_scaffold.dart` and provides padding, a handle, and a consistent structure.
 
 ## Using Figma MCP
 

@@ -17,16 +17,20 @@ class ProfileTabsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLargeText = MediaQuery.textScalerOf(context).scale(13) > 18;
+
     return Container(
       color: AppColors.primary,
       width: double.infinity,
       alignment: Alignment.center,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
+        constraints: BoxConstraints(
+          maxWidth: isLargeText ? double.infinity : 360,
+        ),
         child: TabBar(
           controller: controller,
-          isScrollable: false,
-          tabAlignment: TabAlignment.fill,
+          isScrollable: isLargeText,
+          tabAlignment: isLargeText ? TabAlignment.start : TabAlignment.fill,
           indicatorSize: TabBarIndicatorSize.tab,
           indicator: BoxDecoration(
             color: AppColors.white,
@@ -36,7 +40,9 @@ class ProfileTabsBar extends StatelessWidget {
             horizontal: 2,
             vertical: 8,
           ),
-          labelPadding: EdgeInsets.zero,
+          labelPadding: isLargeText
+              ? const EdgeInsets.symmetric(horizontal: 14)
+              : EdgeInsets.zero,
           labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.white,
           labelStyle: const TextStyle(

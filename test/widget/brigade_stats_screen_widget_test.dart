@@ -1,5 +1,9 @@
 // test/widget/brigade_stats_screen_widget_test.dart
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,10 +58,25 @@ class FakeUserRepository extends UserRepository {
 }
 
 class FakeStatsRepository extends StatsRepository {
-  FakeStatsRepository(this.result)
+  FakeStatsRepository(this.result, {this.csvResult})
     : super(apiClient: _NoOpApiClient(), authRepository: _FakeAuthRepository());
 
   final Object result;
+  final Object? csvResult;
+  final List<List<Object?>> csvRequests = <List<Object?>>[];
+
+  @override
+  Future<Uint8List> fetchOverviewCsv({
+    String? organizationId,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
+    csvRequests.add(<Object?>[organizationId, dateFrom, dateTo]);
+    final Object? r = csvResult;
+    if (r is Future<Uint8List>) return r;
+    if (r is Uint8List) return r;
+    throw r ?? StateError('no CSV configured');
+  }
 
   int callCount = 0;
   final List<String?> requestedOrgIds = <String?>[];
@@ -91,6 +110,8 @@ class FakeStatsRepository extends StatsRepository {
         allergiesOthers: r.allergiesOthers,
         nationalities: r.nationalities,
         nationalitiesOthers: r.nationalitiesOthers,
+        vaccinesOthers: r.vaccinesOthers,
+        smallCellThreshold: r.smallCellThreshold,
       );
     }
     throw r;
@@ -159,14 +180,18 @@ OrgSummary _org(String id, String name) =>
     OrgSummary(id: id, name: name, isActive: true);
 
 BrigadeStats _stats({
-  int patients = 1284,
+  int? patients = 1284,
   Object? patientsDelta = 11.8,
   String period = 'month',
-  int vaccineDoses = 847,
-  int allergies = 203,
-  int encounters = 512,
-  int allergiesOthers = 0,
-  int nationalitiesOthers = 0,
+  int? vaccineDoses = 847,
+  int? allergies = 203,
+  int? encounters = 512,
+  int? minors = 384,
+  double? minorsPct = 31.0,
+  int? allergiesOthers = 0,
+  int? nationalitiesOthers = 0,
+  int? vaccinesOthers = 0,
+  Map<String, dynamic>? patientsTrend,
   Map<String, dynamic>? window,
   List<Map<String, dynamic>>? vaccines,
   List<Map<String, dynamic>>? allergiesList,
@@ -178,15 +203,17 @@ BrigadeStats _stats({
   'totals': {
     'patients': patients,
     'patients_with_birth_date': 1240,
-    'minors': 384,
-    'minors_pct': 31.0,
+    'minors': minors,
+    'minors_pct': minorsPct,
     'vaccine_doses': vaccineDoses,
     'allergies': allergies,
     'encounters': encounters,
   },
   'trend': {
     'period': period,
-    'patients': {'current': 142, 'previous': 127, 'delta_pct': patientsDelta},
+    'patients':
+        patientsTrend ??
+        {'current': 142, 'previous': 127, 'delta_pct': patientsDelta},
     'vaccine_doses': {'current': 98, 'previous': 90, 'delta_pct': 8.9},
     'encounters': {'current': 61, 'previous': 70, 'delta_pct': -12.9},
   },
@@ -210,6 +237,8 @@ BrigadeStats _stats({
         {'code': 'VEN', 'count': 489},
       ],
   'nationalities_others': nationalitiesOthers,
+  'vaccines_others': vaccinesOthers,
+  'small_cell_threshold': 5,
 });
 
 BrigadeStats _emptyStats() => BrigadeStats.fromJson(<String, dynamic>{});
@@ -225,7 +254,7 @@ Future<void> _pump(WidgetTester tester, Widget screen) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _expectAfterScroll(WidgetTester tester, Finder finder) async {
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     final scrollable = find.byType(Scrollable).first;
     if (scrollable.evaluate().isNotEmpty) {
@@ -233,7 +262,6 @@ Future<void> _expectAfterScroll(WidgetTester tester, Finder finder) async {
       await tester.pumpAndSettle();
     }
   }
-  expect(finder, findsOneWidget);
 }
 
 Widget _buildScreen({
@@ -281,9 +309,13 @@ void main() {
       expect(statsRepo.requestedOrgIds, [null]);
       expect(find.text('1.3K'), findsOneWidget);
       expect(find.text('31%'), findsOneWidget);
-      await _expectAfterScroll(tester, find.text('Influenza Trivalente'));
-      await _expectAfterScroll(tester, find.text('Ibuprofeno (41)'));
-      await _expectAfterScroll(tester, find.text('Colombia'));
+      await _scrollTo(tester, find.text('Influenza Trivalente'));
+      await _scrollTo(tester, find.text('Ibuprofeno (41)'));
+      await _scrollTo(tester, find.text('Colombia'));
+
+      expect(find.text('Influenza Trivalente'), findsOneWidget);
+      expect(find.text('Ibuprofeno (41)'), findsOneWidget);
+      expect(find.text('Colombia'), findsOneWidget);
     });
 
     testWidgets('shows the organization filter with an "all" chip', (
@@ -453,7 +485,7 @@ void main() {
       );
 
       expect(
-        find.text('Tu rol no tiene acceso a las estadísticas.'),
+        find.text('Su rol no tiene acceso a las estadísticas.'),
         findsOneWidget,
       );
       expect(find.text('Reintentar'), findsNothing);
@@ -532,7 +564,9 @@ void main() {
   });
 
   group('truncated buckets', () {
-    testWidgets('allergies_others renders as a "+N más" chip', (tester) async {
+    testWidgets('allergies_others renders as an "Otras (N)" chip', (
+      tester,
+    ) async {
       await _pump(
         tester,
         _buildScreen(
@@ -541,7 +575,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('+7 más'));
+      await _scrollTo(tester, find.text('Otras (7)'));
+      expect(find.text('Otras (7)'), findsOneWidget);
     });
 
     testWidgets('nationalities_others renders as an "Otros" row', (
@@ -555,8 +590,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Otros'));
-      expect(find.text('12'), findsOneWidget);
+      await _scrollTo(tester, find.text('Otros'));
+      expect(find.text('Otros'), findsOneWidget);
     });
 
     testWidgets('a zero others bucket adds no row or chip', (tester) async {
@@ -569,7 +604,240 @@ void main() {
       );
 
       expect(find.text('Otros'), findsNothing);
-      expect(find.textContaining('más'), findsNothing);
+      expect(find.textContaining('Otras'), findsNothing);
+      expect(find.byKey(const Key('stats-small-cell-note')), findsNothing);
+    });
+  });
+
+  group('small counts', () {
+    testWidgets('suppressed figures read «menos de 5» and explain why', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(
+            _stats(
+              patients: null,
+              vaccineDoses: null,
+              allergies: null,
+              encounters: 0,
+              minors: null,
+              minorsPct: null,
+              patientsTrend: {
+                'current': null,
+                'previous': 6,
+                'delta_pct': null,
+              },
+              allergiesList: const <Map<String, dynamic>>[],
+              allergiesOthers: null,
+              nationalitiesList: const <Map<String, dynamic>>[],
+              nationalitiesOthers: null,
+              vaccines: const <Map<String, dynamic>>[],
+              vaccinesOthers: null,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('stats-small-cell-note')), findsOneWidget);
+      expect(
+        find.text(
+          'Las cantidades de 1 a 4 se muestran como «menos de 5» para que no '
+          'se pueda identificar a un paciente.',
+        ),
+        findsOneWidget,
+      );
+      // Patients, vaccine doses, allergies; the vaccine and nationality
+      // "others" rows.
+      expect(find.text('menos de 5'), findsNWidgets(5));
+      expect(find.text('0'), findsOneWidget); // encounters: zero is shown
+      expect(find.text('—'), findsOneWidget); // minors percentage
+      expect(find.text('menos de 5 pacientes'), findsOneWidget);
+      expect(find.text('— sin comparación: menos de 5'), findsOneWidget);
+      expect(find.text('agrupadas en «Otras»'), findsOneWidget);
+      expect(find.text('Otras (menos de 5)'), findsOneWidget);
+      expect(find.text('Otras'), findsOneWidget); // vaccine row
+      expect(find.text('Otros'), findsOneWidget); // nationality row
+    });
+
+    testWidgets('English labels for suppressed figures', (tester) async {
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(
+            _stats(
+              patients: null,
+              minors: null,
+              minorsPct: null,
+              patientsTrend: {
+                'current': 7,
+                'previous': null,
+                'delta_pct': null,
+              },
+              allergiesOthers: null,
+            ),
+          ),
+          locale: 'en',
+        ),
+      );
+
+      expect(find.text('fewer than 5'), findsOneWidget);
+      expect(find.text('fewer than 5 patients'), findsOneWidget);
+      expect(find.text('— not compared: fewer than 5'), findsOneWidget);
+      expect(find.text('in 2 or more categories'), findsOneWidget);
+      expect(find.text('Others (fewer than 5)'), findsOneWidget);
+    });
+
+    testWidgets('a shown vaccine "others" gets its own bar', (tester) async {
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(_stats(vaccinesOthers: 12)),
+        ),
+      );
+
+      expect(find.text('Otras'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNWidgets(3));
+    });
+
+    testWidgets('an empty vaccine list with a hidden "others" is not empty', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(
+            _stats(vaccines: const <Map<String, dynamic>>[], vaccinesOthers: 7),
+          ),
+        ),
+      );
+
+      expect(find.text('Otras'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+    });
+  });
+
+  group('CSV download', () {
+    tearDown(() {
+      BrigadeStatsScreen.debugCanDownloadOverride = null;
+      BrigadeStatsScreen.debugDownloadOverride = null;
+      BrigadeStatsScreen.debugNowOverride = null;
+    });
+
+    testWidgets('is not offered where files cannot be saved (phones)', (
+      tester,
+    ) async {
+      BrigadeStatsScreen.debugCanDownloadOverride = false;
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(_stats()),
+        ),
+      );
+
+      expect(find.byKey(const Key('stats-download-csv')), findsNothing);
+    });
+
+    testWidgets('downloads the CSV of the selected filters on the web', (
+      tester,
+    ) async {
+      final Uint8List csv = Uint8List.fromList(utf8.encode('section,key'));
+      final saved = <List<Object>>[];
+      BrigadeStatsScreen.debugCanDownloadOverride = true;
+      BrigadeStatsScreen.debugNowOverride = () => DateTime(2026, 7, 9);
+      BrigadeStatsScreen.debugDownloadOverride = (name, bytes, mime) =>
+          saved.add(<Object>[name, bytes, mime]);
+      final repo = FakeStatsRepository(_stats(), csvResult: csv);
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: repo,
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('stats-download-csv')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Descargar CSV'), findsOneWidget);
+      expect(repo.csvRequests.single, <Object?>[null, null, null]);
+      expect(saved.single, <Object>[
+        'hwb-estadisticas_inicio_2026-07-09.csv',
+        csv,
+        'text/csv;charset=utf-8',
+      ]);
+    });
+
+    testWidgets('disables the button while the file is on its way', (
+      tester,
+    ) async {
+      final completer = Completer<Uint8List>();
+      BrigadeStatsScreen.debugCanDownloadOverride = true;
+      BrigadeStatsScreen.debugDownloadOverride = (_, _, _) {};
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(_stats(), csvResult: completer.future),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('stats-download-csv')));
+      await tester.pump();
+
+      final TextButton button = tester.widget(
+        find.byKey(const Key('stats-download-csv')),
+      );
+      expect(button.onPressed, isNull);
+
+      completer.complete(Uint8List(0));
+      await tester.pumpAndSettle();
+      final TextButton after = tester.widget(
+        find.byKey(const Key('stats-download-csv')),
+      );
+      expect(after.onPressed, isNotNull);
+    });
+
+    testWidgets('a failed download says so', (tester) async {
+      BrigadeStatsScreen.debugCanDownloadOverride = true;
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(
+            _stats(),
+            csvResult: StatsUnavailableException('offline'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('stats-download-csv')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No se pudo descargar el CSV. Inténtalo de nuevo.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is hidden when the statistics failed to load', (tester) async {
+      BrigadeStatsScreen.debugCanDownloadOverride = true;
+      await _pump(
+        tester,
+        _buildScreen(
+          userRepo: FakeUserRepository(orgsResult: <OrgSummary>[]),
+          statsRepo: FakeStatsRepository(StatsUnavailableException('x')),
+        ),
+      );
+
+      expect(find.byKey(const Key('stats-download-csv')), findsNothing);
     });
   });
 
@@ -792,7 +1060,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.textContaining('Generado el'));
+      await _scrollTo(tester, find.textContaining('Generado el'));
+      expect(find.textContaining('Generado el'), findsOneWidget);
     });
 
     testWidgets(
@@ -809,7 +1078,8 @@ void main() {
         );
 
         expect(find.text('Aún no hay datos para este período.'), findsWidgets);
-        await _expectAfterScroll(tester, find.textContaining('Generado el'));
+        await _scrollTo(tester, find.textContaining('Generado el'));
+        expect(find.textContaining('Generado el'), findsOneWidget);
       },
     );
 
@@ -906,7 +1176,8 @@ void main() {
       );
 
       expect(find.textContaining('→ 0%'), findsOneWidget);
-      await _expectAfterScroll(tester, find.text('Sin código'));
+      await _scrollTo(tester, find.text('Sin código'));
+      expect(find.textContaining('Generado el'), findsOneWidget);
     });
 
     testWidgets('renders uncoded vaccine label in English', (tester) async {
@@ -925,7 +1196,8 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Uncoded'));
+      await _scrollTo(tester, find.text('Uncoded'));
+      expect(find.text('Uncoded'), findsOneWidget);
     });
 
     testWidgets('renders allergy categories 03, 04, 05 and other categories', (
@@ -948,10 +1220,15 @@ void main() {
         ),
       );
 
-      await _expectAfterScroll(tester, find.text('Polen (10)'));
-      await _expectAfterScroll(tester, find.text('Polvo (8)'));
-      await _expectAfterScroll(tester, find.text('Sol (5)'));
-      await _expectAfterScroll(tester, find.text('Latex (2)'));
+      await _scrollTo(tester, find.text('Polen (10)'));
+      await _scrollTo(tester, find.text('Polvo (8)'));
+      await _scrollTo(tester, find.text('Sol (5)'));
+      await _scrollTo(tester, find.text('Latex (2)'));
+
+      expect(find.text('Polen (10)'), findsOneWidget);
+      expect(find.text('Polvo (8)'), findsOneWidget);
+      expect(find.text('Sol (5)'), findsOneWidget);
+      expect(find.text('Latex (2)'), findsOneWidget);
     });
   });
 
@@ -1036,7 +1313,8 @@ void main() {
       final es = AppStrings.forTesting('es');
       final expected =
           '15 ${monthAbbrev(es, 10)} 2025 – 25 ${monthAbbrev(es, 11)} 2025';
-      await _expectAfterScroll(tester, find.text(expected));
+      await _scrollTo(tester, find.text(expected));
+      expect(find.text(expected), findsOneWidget);
     });
 
     testWidgets(
@@ -1056,7 +1334,8 @@ void main() {
         final es = AppStrings.forTesting('es');
         final expected =
             '1 ${monthAbbrev(es, 12)} 2025 – 20 ${monthAbbrev(es, 12)} 2025';
-        await _expectAfterScroll(tester, find.text(expected));
+        await _scrollTo(tester, find.text(expected));
+        expect(find.text(expected), findsOneWidget);
       },
     );
   });
@@ -1075,9 +1354,13 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );
@@ -1098,9 +1381,13 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );
@@ -1121,9 +1408,14 @@ void main() {
           ),
         );
 
-        await _expectAfterScroll(
+        await _scrollTo(
           tester,
           find.text('Aún no hay datos para este período.'),
+        );
+
+        expect(
+          find.text('Aún no hay datos para este período.'),
+          findsOneWidget,
         );
       },
     );

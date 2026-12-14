@@ -53,7 +53,7 @@ In urgent situations, the app provides an **emergency ("break-glass") access** p
 
 ## 5. Reassign a device
 
-When a patient device or a guardian device is lost or damaged, go to **Loss of device**, open the patient's record and tap **Reassign device** to write a new, blank device in its place. The old device stops working online, and offline once this phone knows about it: right away on the phone that made the reassignment, and on other phones after their next sync with a connection.
+When a patient device or a guardian device is lost or damaged, go to **Loss of device**, open the patient's record and tap **Reassign device** to write a new, blank device in its place. A device that already belongs to a patient, or holds data this phone cannot read, is refused. The old device stops working online, and offline once this phone knows about it: right away on the phone that made the reassignment, and on other phones after their next sync with a connection.
 
 The patient's other devices still name the old one: the patient device lists the guardian devices, and each guardian device holds the patient device and both guardian devices. After the reassignment the app asks to **update the other devices**:
 

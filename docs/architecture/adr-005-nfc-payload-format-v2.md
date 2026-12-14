@@ -184,4 +184,5 @@ that cannot read a chip treats it as blank.
 - `test/unit/nfc_payload_service_test.dart`, group "formato 2": external record
   written and read, a format 1 build reads it, a format 2 build reads format 1,
   the budget of the external record, chip binding with key version 1, devices of
-  another patient refused, a damaged record read as blank.
+  another patient refused, a damaged record read as unreadable (not blank, so
+  it is never taken as a new device).

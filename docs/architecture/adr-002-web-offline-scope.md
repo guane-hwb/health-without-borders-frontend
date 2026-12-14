@@ -25,6 +25,7 @@ What is true, and is now the documented behaviour:
 - Once running, a Web session that loses connectivity **can still queue edits** in IndexedDB. Those records are encrypted with AES-256-GCM before they are stored, and are removed when they sync.
 - On Web the AES key that protects that queue lives in the browser (`flutter_secure_storage` on Web keeps it in `sessionStorage` per tab; session lifecycle is tied to the browser tab). Encryption at rest on Web therefore protects against casual inspection of IndexedDB, not against script running in the same origin.
 - Shared workstations: logout must wipe the queue and the key. This is a release criterion for the Web build, not an assumption.
+- **Tab-close and session-invalidation safeguards (2026-12):** while unsynced records exist on Web, the app displays a persistent banner warning not to close the tab, registers a `beforeunload` browser prompt (`setWebBeforeUnloadWarning`), and surfaces a pending-data notice on server session invalidation instead of silently wiping IndexedDB.
 
 ### Consequences (replaces the original "Pros")
 - Simpler deployment, CSP and asset distribution (unchanged).

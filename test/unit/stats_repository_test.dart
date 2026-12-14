@@ -202,4 +202,93 @@ void main() {
       }
     });
   });
+
+  group('fetchOverviewCsv', () {
+    test(
+      'asks for the CSV with the same filters and returns the bytes',
+      () async {
+        final captured = <Uri>[];
+        String? auth;
+        final repo = _repo((request) async {
+          auth = request.headers['Authorization'];
+          return http.Response.bytes(utf8.encode('\uFEFFsection,key'), 200);
+        }, captured: captured);
+
+        final bytes = await repo.fetchOverviewCsv(
+          organizationId: 'org-42',
+          dateFrom: DateTime(2026, 6, 1),
+          dateTo: DateTime(2026, 6, 30),
+        );
+
+        expect(captured.single.path, '/api/v1/stats/overview.csv');
+        expect(captured.single.queryParameters, {
+          'organization_id': 'org-42',
+          'date_from': '2026-06-01',
+          'date_to': '2026-06-30',
+        });
+        expect(auth, 'Bearer tok-123');
+        expect(bytes.take(3), <int>[0xEF, 0xBB, 0xBF]);
+        expect(utf8.decode(bytes.sublist(3)), 'section,key');
+      },
+    );
+
+    test('sends no query parameters when nothing is scoped', () async {
+      final captured = <Uri>[];
+      final repo = _repo(
+        (_) async => http.Response('', 200),
+        captured: captured,
+      );
+
+      await repo.fetchOverviewCsv();
+
+      expect(captured.single.queryParameters, isEmpty);
+    });
+
+    test('a 403 surfaces as an ApiException', () async {
+      final repo = _repo(
+        (_) async => http.Response(jsonEncode({'detail': 'No'}), 403),
+      );
+
+      await expectLater(
+        repo.fetchOverviewCsv(),
+        throwsA(
+          isA<ApiException>().having((e) => e.statusCode, 'statusCode', 403),
+        ),
+      );
+    });
+
+    test('transport failures become StatsUnavailableException', () async {
+      for (final Object failure in <Object>[
+        http.ClientException('no route'),
+        TimeoutException('slow'),
+      ]) {
+        final repo = _repo((_) async => throw failure);
+
+        await expectLater(
+          repo.fetchOverviewCsv(),
+          throwsA(isA<StatsUnavailableException>()),
+        );
+      }
+    });
+  });
+
+  group('csvFileName', () {
+    test('names the window like the backend does', () {
+      expect(
+        StatsRepository.csvFileName(
+          dateFrom: DateTime(2026, 6, 1),
+          dateTo: DateTime(2026, 6, 30),
+          today: DateTime(2026, 7, 9),
+        ),
+        'hwb-estadisticas_2026-06-01_2026-06-30.csv',
+      );
+    });
+
+    test('an open window runs from "inicio" to today', () {
+      expect(
+        StatsRepository.csvFileName(today: DateTime(2026, 7, 9)),
+        'hwb-estadisticas_inicio_2026-07-09.csv',
+      );
+    });
+  });
 }

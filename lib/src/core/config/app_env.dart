@@ -1,14 +1,17 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class AppEnv {
   const AppEnv._();
 
+  static const String _definedApiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:8000',
+  );
+
   static String get apiBaseUrl {
-    final rawUrl = _optional(
-      'API_BASE_URL',
-      defaultValue: 'http://localhost:8000',
-    ).replaceFirst(RegExp(r'/$'), '');
+    final trimmed = _definedApiBaseUrl.trim();
+    final rawUrl = (trimmed.isEmpty ? 'http://localhost:8000' : trimmed)
+        .replaceFirst(RegExp(r'/$'), '');
 
     if (kReleaseMode && !rawUrl.startsWith('https://')) {
       throw StateError(
@@ -17,20 +20,5 @@ class AppEnv {
     }
 
     return rawUrl;
-  }
-
-  static String _optional(String key, {required String defaultValue}) {
-    final String? value = _readEnvValue(key);
-    if (value == null || value.trim().isEmpty) {
-      return defaultValue;
-    }
-    return value.trim();
-  }
-
-  static String? _readEnvValue(String key) {
-    if (!dotenv.isInitialized) {
-      return null;
-    }
-    return dotenv.env[key];
   }
 }

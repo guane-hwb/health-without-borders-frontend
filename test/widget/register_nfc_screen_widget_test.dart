@@ -158,7 +158,6 @@ void main() {
   void stubDefaults() {
     final activeUser = user();
     when(() => auth.currentUser).thenReturn(activeUser);
-    when(() => auth.getCurrentUser()).thenAnswer((_) async => activeUser);
     when(() => auth.restoreSession()).thenAnswer((_) async => activeUser);
     when(
       () => auth.sessionNotifier,
@@ -352,6 +351,64 @@ void main() {
         expect(find.text('1/4'), findsNothing);
       },
     );
+
+    testWidgets(
+      'al retroceder desde el paso 0 vuelve a HomeScreen y no cierra sesión '
+      'cuando LoginScreen es la ruta raíz',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _TestLocaleWrapper(
+            initialLocale: 'es',
+            child: AppScope(
+              authRepository: auth,
+              userRepository: userRepo,
+              patientRepository: patientRepo,
+              localDatabase: db,
+              syncEngine: sync,
+              statsRepository: MockStatsRepository(),
+              reachability: Reachability(baseUrl: 'http://localhost'),
+              child: const MaterialApp(
+                home: Scaffold(body: Text('Login Screen')),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final rootNav = Navigator.of(tester.element(find.text('Login Screen')));
+        unawaited(
+          rootNav.push(
+            MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        unawaited(
+          rootNav.push(
+            MaterialPageRoute<void>(builder: (_) => const RegisterNfcScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final backButton = find
+            .descendant(
+              of: find.byType(InkWell),
+              matching: find.byIcon(Icons.arrow_back),
+            )
+            .first;
+        await tester.tap(backButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(find.text('Login Screen'), findsNothing);
+        expect(find.byType(RegisterNfcScreen), findsNothing);
+      },
+    );
   });
 
   group('RegisterNfcScreen — un dispositivo del cuidador por menor', () {
@@ -408,7 +465,97 @@ void main() {
 
       expect(await readFromStep2(tester), '04:EE:FF');
     });
+
+    testWidgets('rechaza un dispositivo con datos que no se pueden leer', (
+      tester,
+    ) async {
+      when(() => auth.getNfcKeyring()).thenAnswer(
+        (_) async => NfcKeyring.single(List.filled(32, 'ab').join()),
+      );
+      RegisterNfcScreen.overrideReadHwbChip = () async =>
+          const HwbChipReadResult(
+            uid: '04:CC:DD',
+            kind: HwbChipKind.unreadable,
+          );
+
+      expect(await readFromStep2(tester), isNull);
+      expect(
+        find.text(
+          'Este dispositivo tiene datos que este teléfono no puede leer: '
+          'puede ser de otro paciente. Use uno en blanco.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
+
+  group(
+    'RegisterNfcScreen — el dispositivo del paciente debe estar en blanco',
+    () {
+      tearDown(() {
+        RegisterNfcScreen.overrideReadHwbChip = null;
+        NfcService.overrideReadDeviceUid = null;
+      });
+
+      Future<String?> readFromStep3(WidgetTester tester) async {
+        await pumpScreen(tester);
+        final step3 = tester.widget<Step3PatientData>(
+          find.byType(Step3PatientData),
+        );
+        String? uid;
+        await tester.runAsync(() async => uid = await step3.readDevice!());
+        await tester.pump();
+        return uid;
+      }
+
+      void withKey() => when(() => auth.getNfcKeyring()).thenAnswer(
+        (_) async => NfcKeyring.single(List.filled(32, 'ab').join()),
+      );
+
+      testWidgets('acepta un dispositivo en blanco', (tester) async {
+        withKey();
+        RegisterNfcScreen.overrideReadHwbChip = () async =>
+            const HwbChipReadResult(uid: '04:AA:BB', kind: HwbChipKind.none);
+
+        expect(await readFromStep3(tester), '04:AA:BB');
+      });
+
+      for (final (HwbChipKind kind, String message) in [
+        (
+          HwbChipKind.triage,
+          'Este dispositivo ya es el dispositivo de otro paciente. Use uno en '
+              'blanco.',
+        ),
+        (
+          HwbChipKind.guardian,
+          'Este dispositivo ya pertenece a otro paciente. Cada menor necesita '
+              'su propio dispositivo del cuidador: use uno en blanco.',
+        ),
+        (
+          HwbChipKind.unreadable,
+          'Este dispositivo tiene datos que este teléfono no puede leer: '
+              'puede ser de otro paciente. Use uno en blanco.',
+        ),
+      ]) {
+        testWidgets('rechaza un dispositivo que no está en blanco ($kind)', (
+          tester,
+        ) async {
+          withKey();
+          RegisterNfcScreen.overrideReadHwbChip = () async =>
+              HwbChipReadResult(uid: '04:CC:DD', kind: kind);
+
+          expect(await readFromStep3(tester), isNull);
+          expect(find.text(message), findsOneWidget);
+        });
+      }
+
+      testWidgets('sin llave NFC solo lee el UID', (tester) async {
+        NfcService.overrideReadDeviceUid = () async => '04:EE:FF';
+
+        expect(await readFromStep3(tester), '04:EE:FF');
+      });
+    },
+  );
 
   group('RegisterNfcScreen — _isMinor', () {
     testWidgets(
@@ -2054,6 +2201,118 @@ void main() {
 
         expect(find.byType(Step2Guardian), findsOneWidget);
         expect(draft.personalHistory, 'Hospitalización 2020');
+      },
+    );
+  });
+
+  group('RegisterNfcScreen — ramas residuales (_step >= 5 y NTAG216 en EN)', () {
+    final validHexKey = List.filled(32, 'ab').join();
+
+    late _FakeNfcService service;
+
+    setUp(() {
+      service = _FakeNfcService();
+      RegisterNfcScreen.overrideServiceBuilder = (_) => service;
+      when(
+        () => auth.getNfcKeyring(),
+      ).thenAnswer((_) async => NfcKeyring.single(validHexKey));
+    });
+
+    tearDown(() {
+      RegisterNfcScreen.overrideServiceBuilder = null;
+    });
+
+    testWidgets(
+      'onPopInvokedWithResult en el paso final (_step == 5) cierra la pantalla',
+      (tester) async {
+        await pumpScreen(tester);
+        await advanceToHub(tester);
+
+        tester.widget<Step6Success>(find.byType(Step6Success)).onFinish();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Empezar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 800));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RegisterNfcScreen), findsOneWidget);
+
+        final popScope = tester.widget<PopScope>(find.byType(PopScope));
+        popScope.onPopInvokedWithResult?.call(false, null);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RegisterNfcScreen), findsNothing);
+        expect(find.byType(HomeScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'avisa en inglés antes del toque si la copia del menor supera la capacidad de un NTAG215',
+      (tester) async {
+        await pumpScreen(tester, locale: 'en');
+        final RegisterDraft draft = tester
+            .widget<Step3PatientData>(find.byType(Step3PatientData))
+            .draft;
+        await advanceToReview(tester);
+
+        draft
+          ..documentType = 'TI'
+          ..documentNumber = '1098765432'
+          ..firstName = 'Valentina'
+          ..secondName = 'Sofía'
+          ..firstLastName = 'Rodríguez'
+          ..secondLastName = 'Gómez'
+          ..dob = DateTime(2015, 3, 21)
+          ..street = 'Carrera 15 # 23-47, Barrio La Playa, apto. 302'
+          ..addressCity = 'Cúcuta'
+          ..cityCode = '54001'
+          ..addressState = 'Norte de Santander'
+          ..zone = 'U'
+          ..ethnicity = '06'
+          ..bloodType = 'O+'
+          ..guardianName = 'María Fernanda Gómez'
+          ..guardianPhone = '3001234567'
+          ..guardianDeviceUid = 'AA:BB:CC:DD'
+          ..guardianDocType = 'CC'
+          ..guardianDocNumber = '1090123456'
+          ..guardianAuthAccepted = true
+          ..guardianEmail = 'maria.gomez@example.com'
+          ..guardian2Name = 'Carlos Andrés Rodríguez'
+          ..guardian2Phone = '3109876543'
+          ..guardian2DocType = 'CC'
+          ..guardian2DocNumber = '1090654321'
+          ..guardian2AuthAccepted = true
+          ..guardian2Email = 'carlos.rodriguez@example.com';
+
+        await tester.widget<Step5Review>(find.byType(Step5Review)).onConfirm();
+        await tester.pumpAndSettle();
+
+        tester.widget<Step6Success>(find.byType(Step6Success)).onFinish();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Start'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 800));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.text('NTAG216 device required'), findsOneWidget);
+        expect(
+          find.textContaining(
+            "The minor's record exceeds the capacity of an NTAG215 device",
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
       },
     );
   });

@@ -47,7 +47,6 @@ class FakeAuthRepository implements AuthRepository {
     );
   }
 
-  @override
   Future<UserSession?> getCurrentUser() async => session;
 
   @override

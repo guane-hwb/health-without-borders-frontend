@@ -13,10 +13,33 @@ import 'package:health_without_borders_frontend/src/core/nfc/partial_card_notice
 import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/widgets/profile_nfc_actions.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/widgets/reassign_device_dialog.dart';
+import 'package:health_without_borders_frontend/src/core/di/app_scope.dart';
+import 'package:health_without_borders_frontend/src/core/network/api_client.dart';
+import 'package:health_without_borders_frontend/src/core/network/reachability.dart';
+import 'package:health_without_borders_frontend/src/core/storage/local_database.dart';
+import 'package:health_without_borders_frontend/src/core/sync/sync_engine.dart';
+import 'package:health_without_borders_frontend/src/features/admin/data/stats_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/data/auth_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/data/user_repository.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/domain/user_session.dart';
+import 'package:flutter/services.dart';
 
 class _MockNfcKeyring extends Mock implements NfcKeyring {}
 
 class _MockNfcPayloadCodec extends Mock implements NfcPayloadCodec {}
+
+class _MockLocalDatabase extends Mock implements LocalDatabase {}
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockUserRepository extends Mock implements UserRepository {}
+
+class _MockPatientRepository extends Mock implements PatientRepository {}
+
+class _MockSyncEngine extends Mock implements SyncEngine {}
+
+class _MockReachability extends Mock implements Reachability {}
 
 class _FakePatientFullRecord extends Fake implements PatientFullRecord {}
 
@@ -39,16 +62,20 @@ class _FakeNfcService extends Fake implements NfcPayloadService {
   final List<Map<String, dynamic>> triagePayloads = <Map<String, dynamic>>[];
   final List<String?> guardianUids = <String?>[];
   final List<String?> guardianPatientIds = <String?>[];
+  final List<bool> triageNewDevice = <bool>[];
+  final List<bool> guardianNewDevice = <bool>[];
 
   @override
   Future<NfcWriteResult> writeTriagePayload(
     Map<String, dynamic> triagePayload, {
     String? expectedUid,
+    bool newDevice = false,
     Duration timeout = const Duration(seconds: 20),
     NfcCancelToken? cancel,
     String? alertMessage,
   }) async {
     triageUids.add(expectedUid);
+    triageNewDevice.add(newDevice);
     triagePayloads.add(triagePayload);
     if (writeError != null) throw writeError!;
     return const NfcWriteResult(
@@ -64,11 +91,13 @@ class _FakeNfcService extends Fake implements NfcPayloadService {
     required GuardianFitBuilder buildFit,
     String? expectedUid,
     String? patientId,
+    bool newDevice = false,
     Duration timeout = const Duration(seconds: 20),
     NfcCancelToken? cancel,
     String? alertMessage,
   }) async {
     guardianUids.add(expectedUid);
+    guardianNewDevice.add(newDevice);
     guardianPatientIds.add(patientId);
     if (writeError != null) throw writeError!;
     return NfcWriteResult(
@@ -387,7 +416,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.patient correctly in ES', (
@@ -424,7 +453,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian1 single guardian in ES', (
@@ -461,7 +490,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian1 dual guardian in EN', (
@@ -499,7 +528,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('handles ReassignTarget.guardian2 in ES', (tester) async {
@@ -534,7 +563,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
     });
   });
 
@@ -706,6 +735,10 @@ void main() {
       expect(service.triageUids, <String?>['P-123']);
       expect(service.guardianUids, <String?>['G1-123']);
       expect(service.guardianPatientIds, <String?>['patient-uuid']);
+      // Reescribe los dispositivos propios: un chip en una versión de llave
+      // revocada todavía tiene que poder grabarse.
+      expect(service.triageNewDevice, <bool>[false]);
+      expect(service.guardianNewDevice, <bool>[false]);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -842,6 +875,7 @@ void main() {
       expect(done, isTrue);
       expect(service.reads, 1);
       expect(service.triageUids, <String?>['NEW-UID']);
+      expect(service.triageNewDevice, <bool>[true]);
       expect(service.guardianUids, isEmpty);
       expect(result?.deviceUid, 'NEW-UID');
       expect(result?.guardianInfo.deviceUid, 'G1-123');
@@ -871,6 +905,7 @@ void main() {
       expect(done, isTrue);
       expect(service.guardianUids, <String?>['NEW-UID']);
       expect(service.guardianPatientIds, <String?>['patient-uuid']);
+      expect(service.guardianNewDevice, <bool>[true]);
       expect(service.triageUids, isEmpty);
       expect(result?.guardianInfo.deviceUid, 'NEW-UID');
       expect(result?.deviceUid, 'P-123');
@@ -966,6 +1001,43 @@ void main() {
       expect(service.triageUids, isEmpty);
       expect(service.guardianUids, isEmpty);
     });
+
+    for (final String locale in <String>['es', 'en']) {
+      testWidgets('rechaza un chip con datos que no se pueden leer ($locale)', (
+        tester,
+      ) async {
+        final service = _FakeNfcService(
+          readResult: const HwbChipReadResult(
+            uid: 'OLD-KEY-1',
+            kind: HwbChipKind.unreadable,
+          ),
+        );
+        final messages = <String>[];
+        PatientFullRecord? result = _createRecord();
+
+        await pumpReassign(
+          tester,
+          target: ReassignTarget.guardian1,
+          record: _createRecord(),
+          service: service,
+          messages: messages,
+          errors: <bool>[],
+          isEs: locale == 'es',
+          onDone: (r) => result = r,
+        );
+        await finishSheet(tester, start: locale == 'es' ? 'Empezar' : 'Start');
+
+        expect(result, isNull);
+        expect(messages, <String>[
+          locale == 'es'
+              ? 'Este dispositivo tiene datos que este teléfono no puede leer: '
+                    'puede ser de otro paciente. Use uno en blanco.'
+              : 'This device holds data this phone cannot read: it may '
+                    'belong to another patient. Use a blank one.',
+        ]);
+        expect(service.guardianUids, isEmpty);
+      });
+    }
 
     testWidgets('rechaza un chip que ya está en uso (EN)', (tester) async {
       final service = _FakeNfcService(
@@ -1087,5 +1159,177 @@ void main() {
       expect(service.reads, 1);
       expect(service.triageUids, isEmpty);
     });
+  });
+
+  group('instanciación por defecto de NfcPayloadService con AppScope', () {
+    const MethodChannel nfcChannel = MethodChannel(
+      'plugins.flutter.io/nfc_manager',
+    );
+
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(nfcChannel, (MethodCall call) async {
+            if (call.method == 'isAvailable' ||
+                call.method == 'Nfc#isAvailable') {
+              return false;
+            }
+            return null;
+          });
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(nfcChannel, null);
+    });
+
+    Widget wrapWithAppScope(Widget child, LocalDatabase localDb) {
+      final api = ApiClient(baseUrl: 'https://api.test');
+      final auth = _MockAuthRepository();
+      when(
+        () => auth.sessionNotifier,
+      ).thenReturn(ValueNotifier<UserSession?>(null));
+      return AppScope(
+        authRepository: auth,
+        userRepository: _MockUserRepository(),
+        patientRepository: _MockPatientRepository(),
+        statsRepository: StatsRepository(apiClient: api, authRepository: auth),
+        localDatabase: localDb,
+        syncEngine: _MockSyncEngine(),
+        reachability: _MockReachability(),
+        child: _wrap(child),
+      );
+    }
+
+    testWidgets(
+      'executeUpdateNfcChips construye NfcPayloadService por defecto con onWritten de AppScope cuando serviceBuilder es null',
+      (tester) async {
+        final mockDb = _MockLocalDatabase();
+        when(() => mockKeyring.isEmpty).thenReturn(false);
+        when(() => mockKeyring.versions).thenReturn(<int>[1]);
+        when(() => mockKeyring.keys).thenReturn(<int, String>{1: validHexKey});
+
+        final originalOnError = FlutterError.onError;
+        FlutterError.onError = (FlutterErrorDetails details) {
+          if (details.exception is PlatformException) return;
+          originalOnError?.call(details);
+        };
+
+        bool? result;
+        try {
+          await tester.pumpWidget(
+            wrapWithAppScope(
+              Builder(
+                builder: (ctx) => ElevatedButton(
+                  onPressed: () async {
+                    result = await executeUpdateNfcChips(
+                      context: ctx,
+                      record: _createRecord(),
+                      keyring: mockKeyring,
+                      patientChipDirty: true,
+                      guardianChipDirty: false,
+                    );
+                  },
+                  child: const Text('Run Default Update'),
+                ),
+              ),
+              mockDb,
+            ),
+          );
+
+          await tester.tap(find.text('Run Default Update'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final empezar = find.text('Empezar');
+          if (empezar.evaluate().isNotEmpty) {
+            await tester.tap(empezar);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+
+          final omitir = find.text('Omitir');
+          if (omitir.evaluate().isNotEmpty) {
+            await tester.tap(omitir);
+          } else {
+            final BuildContext modalCtx = tester.element(
+              find.byType(BottomSheet),
+            );
+            Navigator.of(modalCtx).pop(false);
+          }
+          await tester.pumpAndSettle();
+        } finally {
+          FlutterError.onError = originalOnError;
+        }
+
+        expect(result, isFalse);
+      },
+    );
+
+    testWidgets(
+      'executeReassignOne construye NfcPayloadService por defecto con onWritten de AppScope cuando serviceBuilder es null',
+      (tester) async {
+        final mockDb = _MockLocalDatabase();
+        when(() => mockKeyring.isEmpty).thenReturn(false);
+        when(() => mockKeyring.versions).thenReturn(<int>[1]);
+        when(() => mockKeyring.keys).thenReturn(<int, String>{1: validHexKey});
+        final codec = NfcPayloadCodec.fromKeyring(keyring: mockKeyring);
+
+        PatientFullRecord? result = _createRecord();
+        await tester.pumpWidget(
+          wrapWithAppScope(
+            Builder(
+              builder: (ctx) => ElevatedButton(
+                onPressed: () async {
+                  result = await executeReassignOne(
+                    context: ctx,
+                    target: ReassignTarget.patient,
+                    record: _createRecord(),
+                    codec: codec,
+                    isEs: true,
+                    showSnack: (_, {error = false}) {},
+                  );
+                },
+                child: const Text('Run Default Reassign'),
+              ),
+            ),
+            mockDb,
+          ),
+        );
+
+        await tester.tap(find.text('Run Default Reassign'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final empezar = find.text('Empezar');
+        if (empezar.evaluate().isNotEmpty) {
+          await tester.tap(empezar);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+
+        final omitir = find.text('Omitir');
+        if (omitir.evaluate().isNotEmpty) {
+          await tester.tap(omitir);
+        } else {
+          final BuildContext modalCtx = tester.element(
+            find.byType(BottomSheet),
+          );
+          Navigator.of(modalCtx).pop(false);
+        }
+        await tester.pumpAndSettle();
+
+        expect(result, isNull);
+      },
+    );
   });
 }

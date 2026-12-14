@@ -31,6 +31,8 @@ When prompted, the app shows the guided writing screen (**"Patient device"**):
 1. Tap **Start**.
 2. Hold the patient's device against the back of the phone until the app confirms the write.
 
+**The patient device must be blank.** When you scan it, and again when it is written, the app checks what it holds. If it is already another patient's device, the app says *"This device is already another patient's device. Use a blank one."* If it holds data this phone cannot read (for example, written with a key that is no longer in use), the app says *"This device holds data this phone cannot read: it may belong to another patient. Use a blank one."* In both cases nothing is written. Writing the same patient's device again, after an interrupted registration, is allowed.
+
 **Note:** You can tap **Skip** to finish the registration without writing the device immediately. In that case the patient is saved locally and marked as **"Pending to write to the NFC device"**, so you can write the device later.
 
 ---
@@ -45,7 +47,7 @@ For patients who require a guardian, you can register **up to two guardians**:
 
 **Note:** The guardian's consent signature is preserved on the server; it is not lost when the guardian card is synchronized.
 
-**One guardian device per minor.** A guardian device holds the record of one patient, and offline it opens that record. A guardian with two or more children needs a separate guardian device for each child. If the device you scan already belongs to another patient, the app says *"This device already belongs to another patient. Each minor needs their own guardian device: use a blank one."* and does not use it.
+**One guardian device per minor.** A guardian device holds the record of one patient, and offline it opens that record. A guardian with two or more children needs a separate guardian device for each child. If the device you scan already belongs to another patient, the app says *"This device already belongs to another patient. Each minor needs their own guardian device: use a blank one."* and does not use it. A device with data this phone cannot read is refused too.
 
 ---
 

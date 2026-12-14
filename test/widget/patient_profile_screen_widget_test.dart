@@ -1,6 +1,7 @@
 // test/widget/patient_profile_screen_widget_test.dart
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
@@ -66,6 +67,14 @@ class _NullApiClient implements ApiClient {
     Map<String, String>? queryParams,
     Duration timeout = const Duration(seconds: 20),
   }) async => throw UnsupportedError('_NullApiClient.getJsonList');
+
+  @override
+  Future<Uint8List> getBytes({
+    required String path,
+    Map<String, String>? headers,
+    Map<String, String>? queryParams,
+    Duration timeout = const Duration(seconds: 20),
+  }) async => throw UnsupportedError('_NullApiClient.getBytes');
 
   @override
   Future<Map<String, dynamic>> postJson({
@@ -1034,6 +1043,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
+
+      expect(find.byType(AllergiesManageSheet), findsNothing);
     });
 
     testWidgets('34. Abrir modal de antecedentes y simular botón cerrar', (
@@ -1047,6 +1058,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
+      expect(find.byType(BackgroundManageSheet), findsNothing);
     });
 
     testWidgets(
@@ -1237,8 +1249,11 @@ void main() {
       await _pumpScreen(tester, _record());
       await tester.tap(find.text('EN').first);
       await tester.pumpAndSettle();
+      expect(find.text('Summary'), findsWidgets);
+
       await tester.tap(find.text('ES').first);
       await tester.pumpAndSettle();
+      expect(find.textContaining('Resumen'), findsWidgets);
     });
 
     testWidgets('53. Verificación de pestañas visibles', (tester) async {
@@ -2419,7 +2434,7 @@ void main() {
 
       await _saveAddress(tester);
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 0);
@@ -2463,7 +2478,7 @@ void main() {
     });
 
     testWidgets('un sync manual que guarda el borrador lo retira: la flecha '
-        'vuelve al inicio sin preguntar', (tester) async {
+        'vuelve a la pantalla anterior sin preguntar', (tester) async {
       final db = _FaultyLocalDatabase()..throwOnSavePatient = true;
       await _pumpProfileOverReading(tester, localDatabase: db);
       await _saveAddress(tester);
@@ -2476,7 +2491,7 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(PatientProfileScreen), findsNothing);
-      expect(find.text('Inicio'), findsOneWidget);
+      expect(find.text('Lectura NFC'), findsOneWidget);
     });
 
     testWidgets('una reasignación que guarda el borrador lo retira', (
@@ -2541,7 +2556,7 @@ void main() {
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 1);
@@ -3216,7 +3231,7 @@ void main() {
         expect(fakes.db.savePatientCallCount, greaterThanOrEqualTo(1));
         expect(fakes.db.savedOwnerUserIds.first, 'u-restored');
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsNothing,
         );
       },
@@ -3239,7 +3254,7 @@ void main() {
 
         expect(fakes.auth.restoreSessionCallCount, 1);
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsOneWidget,
         );
         expect(fakes.db.savePatientCallCount, 0);
@@ -3958,4 +3973,30 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'con currentUser == null no asume rol doctor y oculta acciones de edición y consulta',
+    (tester) async {
+      await _pumpScreen(tester, _record(), hasCurrentUser: false);
+
+      final summary = tester.widget<ProfileTabSummary>(
+        find.byType(ProfileTabSummary),
+      );
+      expect(summary.canEdit, isFalse);
+
+      await tester.tap(find.textContaining('Consultas'));
+      await tester.pumpAndSettle();
+      final consultations = tester.widget<ProfileTabConsultations>(
+        find.byType(ProfileTabConsultations),
+      );
+      expect(consultations.canAdd, isFalse);
+
+      await tester.tap(find.textContaining('Vacunas'));
+      await tester.pumpAndSettle();
+      final vaccines = tester.widget<ProfileTabVaccines>(
+        find.byType(ProfileTabVaccines),
+      );
+      expect(vaccines.canEdit, isFalse);
+    },
+  );
 }

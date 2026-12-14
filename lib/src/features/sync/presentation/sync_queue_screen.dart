@@ -1,6 +1,7 @@
 // lib/src/features/sync/presentation/sync_queue_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import '../../../core/di/app_scope.dart';
@@ -11,7 +12,6 @@ import '../../../core/sync/sync_conflicts.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/locale_switcher.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../nfc/presentation/profile/patient_profile_screen.dart';
 
 class SyncQueueScreen extends StatefulWidget {
@@ -290,6 +290,7 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                   child: Row(
                     children: [
                       IconButton(
+                        tooltip: s.back,
                         icon: const Icon(
                           Icons.arrow_back_rounded,
                           color: AppColors.white,
@@ -300,67 +301,68 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                       Expanded(
                         child: Text(
                           s.syncTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const LocaleSwitcher(),
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-                  child: Row(
-                    children: [
-                      const SizedBox(),
-                      const Spacer(),
-                      if (_entries.isNotEmpty)
-                        SizedBox(
-                          height: 33,
-                          child: ElevatedButton.icon(
-                            onPressed: _syncing ? null : _syncAll,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              disabledBackgroundColor: AppColors.disabled,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
+                if (_entries.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: ElevatedButton.icon(
+                          onPressed: _syncing ? null : _syncAll,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            disabledBackgroundColor: AppColors.disabled,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            icon: _syncing
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.white,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.cloud_upload,
-                                    size: 18,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
+                          icon: _syncing
+                              ? const SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                     color: AppColors.white,
                                   ),
-                            label: Text(
-                              _syncing && _syncTotal > 0
-                                  ? '$_syncedSoFar / $_syncTotal'
-                                  : s.syncAll,
-                              style: const TextStyle(
-                                color: AppColors.white,
-                                fontSize: 14,
-                              ),
+                                )
+                              : const Icon(
+                                  Icons.cloud_upload,
+                                  size: 18,
+                                  color: AppColors.white,
+                                ),
+                          label: Text(
+                            _syncing && _syncTotal > 0
+                                ? '$_syncedSoFar / $_syncTotal'
+                                : s.syncAll,
+                            textAlign: TextAlign.center,
+                            softWrap: true,
+                            style: const TextStyle(
+                              color: AppColors.white,
+                              fontSize: 14,
                             ),
                           ),
                         ),
-                    ],
+                      ),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 14),
                 Expanded(
                   child: _loading
@@ -471,12 +473,6 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                 ),
               ],
             ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
-            ),
           ],
         ),
       ),
@@ -578,6 +574,8 @@ class _SyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isConflict = entry.syncErrorCode == 409;
+    final isNonRetryable =
+        isConflict || entry.syncErrorCode == 403 || entry.syncErrorCode == 422;
     final hasErr = entry.syncError?.isNotEmpty == true;
     final bool showsError =
         hasErr && !ApiErrorCode.isTransient(entry.syncError);
@@ -609,13 +607,9 @@ class _SyncCard extends StatelessWidget {
               : 'This device is already registered to another patient. Register the patient with a new device.';
         }
       } else if (entry.syncErrorCode == 403) {
-        errorMessage = isEs
-            ? 'Acceso denegado (403): Tu rol no puede sincronizar este cambio. Pide a un usuario con rol clínico (médico o enfermería) que lo reasigne o lo registre.'
-            : 'Access denied (403): Your role cannot sync this change. Ask a clinical user (doctor or nurse) to reassign or register it.';
+        errorMessage = s.syncErrorForbidden;
       } else if (entry.syncErrorCode == 422) {
-        errorMessage = isEs
-            ? 'Error de validación (422): El registro contiene campos incompatibles con el backend.'
-            : 'Validation error (422): The record contains incompatible fields.';
+        errorMessage = s.syncErrorValidation;
       } else {
         errorMessage = _friendlyNetworkError(entry, isEs);
       }
@@ -740,30 +734,39 @@ class _SyncCard extends StatelessWidget {
             ),
           const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-            child: Row(
-              children: [
-                if (!isConflict) ...[
+            padding: const EdgeInsets.fromLTRB(14, 4, 8, 10),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (!isNonRetryable)
+                    _btn(
+                      Icons.cloud_upload,
+                      s.syncNow,
+                      AppColors.primary,
+                      onSync,
+                    ),
                   _btn(
-                    Icons.cloud_upload,
-                    s.syncNow,
-                    AppColors.primary,
-                    onSync,
+                    Icons.visibility,
+                    s.review,
+                    isNonRetryable ? AppColors.primary : AppColors.secondary,
+                    onReview,
                   ),
-                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: AppColors.error,
+                    ),
+                    onPressed: onDelete,
+                    tooltip: s.delete,
+                  ),
                 ],
-                _btn(Icons.visibility, s.review, AppColors.secondary, onReview),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: AppColors.error,
-                  ),
-                  onPressed: onDelete,
-                  tooltip: s.delete,
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -781,22 +784,32 @@ class _SyncCard extends StatelessWidget {
   }
 
   Widget _btn(IconData icon, String label, Color color, VoidCallback onTap) =>
-      SizedBox(
-        height: 30,
-        child: ElevatedButton.icon(
-          onPressed: onTap,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: color,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
+      ElevatedButton(
+        onPressed: onTap,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          elevation: 0,
+          minimumSize: const Size(48, 36),
+          tapTargetSize: MaterialTapTargetSize.padded,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: AppColors.white),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-          ),
-          icon: Icon(icon, size: 14, color: AppColors.white),
-          label: Text(
-            label,
-            style: const TextStyle(color: AppColors.white, fontSize: 11),
-          ),
+          ],
         ),
       );
 }
@@ -911,6 +924,8 @@ class _DeleteRecordDialog extends StatefulWidget {
 }
 
 class _DeleteRecordDialogState extends State<_DeleteRecordDialog> {
+  static const int _maxDiscardReasonLength = 40;
+
   final _reasonCtrl = TextEditingController();
   String? _validationError;
 
@@ -955,6 +970,10 @@ class _DeleteRecordDialogState extends State<_DeleteRecordDialog> {
               TextField(
                 controller: _reasonCtrl,
                 maxLines: 2,
+                maxLength: _maxDiscardReasonLength,
+                inputFormatters: <TextInputFormatter>[
+                  LengthLimitingTextInputFormatter(_maxDiscardReasonLength),
+                ],
                 decoration: InputDecoration(
                   labelText: s.deleteRecordReasonLabel,
                   hintText: s.deleteRecordReasonHint,

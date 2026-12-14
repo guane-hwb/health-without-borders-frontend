@@ -62,6 +62,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
   int apiStatusCode = 404;
   String apiMessage = 'Not found';
   String? apiCode;
+  String? lastAccessReason;
 
   @override
   Future<PatientFullRecord> searchPatient({
@@ -72,6 +73,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
     required String lastName,
     String? guardianName,
   }) async {
+    lastAccessReason = accessReason;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     if (shouldThrow) {
       if (throwApiException) {
@@ -162,7 +164,6 @@ Widget _wrap(
         authRepository: authRepo,
       ),
       reachability: Reachability(baseUrl: 'http://localhost'),
-
       child: MaterialApp(
         navigatorObservers: observer != null ? [observer] : [],
         home: child,
@@ -202,64 +203,25 @@ void main() {
       await tester.pump();
       await tester.pumpWidget(_wrap(const SizedBox.shrink()));
       await tester.pump();
+      expect(find.byType(LossOfWristbandScreen), findsNothing);
       _resetScreenSize(tester);
     });
   });
 
-  // ── 2. Document type dropdown ────────────────────────────────────────────
-  group('_DocTypeDropdown', () {
-    testWidgets('shows default TI selection', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-      expect(find.text('TI'), findsWidgets);
-      _resetScreenSize(tester);
-    });
-
-    testWidgets('opens dropdown and changes selection to CC', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-
-      await tester.tap(find.text('TI').first);
-      await tester.pumpAndSettle();
-
-      expect(find.text('CC — Cédula de ciudadanía'), findsOneWidget);
-
-      await tester.tap(find.text('CC — Cédula de ciudadanía'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('CC'), findsWidgets);
-      _resetScreenSize(tester);
-    });
-
-    testWidgets('all doc type options are rendered in the dropdown', (
+  // ── 2. Document type field removed (ux-nov26-busqueda-tipo-doc-sin-efecto) ──
+  group('Document type field', () {
+    testWidgets('does not render unused document type dropdown', (
       tester,
     ) async {
       _setMobileScreenSize(tester);
       await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
       await tester.pump();
 
-      await tester.tap(find.text('TI').first);
-      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<String>), findsNothing);
+      final s = AppStrings.forTesting('es');
+      expect(find.text(s.documentTypeLabel), findsNothing);
+      expect(find.text(s.documentNumberLabel), findsOneWidget);
 
-      for (final label in [
-        'TI — Tarjeta de identidad',
-        'CC — Cédula de ciudadanía',
-        'RC — Registro civil',
-        'CE — Cédula de extranjería',
-        'PA — Pasaporte',
-        'PE — Permiso especial',
-        'PT — PPT',
-        'MS — Menor sin ID',
-        'AS — Adulto sin ID',
-      ]) {
-        expect(
-          find.text(label),
-          findsAny,
-          reason: '$label should be in the dropdown',
-        );
-      }
       _resetScreenSize(tester);
     });
   });
@@ -686,19 +648,7 @@ void main() {
     });
   });
 
-  // ── 11. ScreenBottomHandle ───────────────────────────────────────────────
-  group('ScreenBottomHandle', () {
-    testWidgets('is present in the widget tree', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-
-      expect(find.byType(Stack), findsWidgets);
-      _resetScreenSize(tester);
-    });
-  });
-
-  // ── 12. Localization Switcher ────────────────────────────────────────────
+  // ── 11. Localization Switcher ────────────────────────────────────────────
   group('Localization Switcher', () {
     testWidgets('switching language from ES to EN updates UI strings', (
       tester,
@@ -761,6 +711,8 @@ void main() {
 
         await tester.tap(find.byType(ElevatedButton));
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
 
         expect(find.byType(PatientProfileScreen), findsOneWidget);
         final pushed = tester.widget<PatientProfileScreen>(
@@ -791,6 +743,86 @@ void main() {
       expect(find.byType(PatientProfileScreen), findsOneWidget);
       _resetScreenSize(tester);
     });
+
+    testWidgets('buscar un menor pide motivo y lo envía como access_reason', (
+      tester,
+    ) async {
+      _setMobileScreenSize(tester);
+      final repo = _FakePatientRepository()..result = _fakePatientRecord();
+
+      await tester.pumpWidget(
+        _wrap(const LossOfWristbandScreen(), patientRepo: repo),
+      );
+      await tester.pump();
+
+      final textFields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      await tester.enterText(find.byWidget(textFields[0]), '123456');
+      await tester.enterText(find.byWidget(textFields[1]), 'Ana María');
+      await tester.enterText(find.byWidget(textFields[2]), 'García Pérez');
+      await tester.pump();
+
+      await tester.tap(find.text('YYYY-MM-DD'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Emergencia clínica'));
+      await tester.pump();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastAccessReason, 'emergency');
+      expect(find.byType(PatientProfileScreen), findsOneWidget);
+      _resetScreenSize(tester);
+    });
+
+    testWidgets('el motivo del menor dice «dispositivo», nunca «pulsera» ni '
+        '«tarjeta», y conserva su código', (tester) async {
+      _setMobileScreenSize(tester);
+      final repo = _FakePatientRepository()..result = _fakePatientRecord();
+
+      await tester.pumpWidget(
+        _wrap(const LossOfWristbandScreen(), patientRepo: repo),
+      );
+      await tester.pump();
+
+      final textFields = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .toList();
+      await tester.enterText(find.byWidget(textFields[0]), '123456');
+      await tester.enterText(find.byWidget(textFields[1]), 'Ana María');
+      await tester.enterText(find.byWidget(textFields[2]), 'García Pérez');
+      await tester.pump();
+
+      await tester.tap(find.text('YYYY-MM-DD'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(ElevatedButton));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('sin su dispositivo del cuidador'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ulsera'), findsNothing);
+      expect(find.textContaining('arjeta'), findsNothing);
+
+      await tester.tap(find.text('Dispositivo NFC perdido o dañado'));
+      await tester.pump();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+
+      expect(repo.lastAccessReason, 'lost_wristband');
+      _resetScreenSize(tester);
+    });
   });
 }
 
@@ -809,7 +841,11 @@ Future<void> _fillAndSubmit(WidgetTester tester) async {
   await tester.pumpAndSettle();
 
   await tester.tap(find.byType(ElevatedButton));
-  await tester.pump(const Duration(milliseconds: 20));
+  await tester.pumpAndSettle();
+  if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+    await tester.tap(find.text('Continuar'));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
 }
 
 PatientFullRecord _fakePatientRecord({String? guardianDeviceUid}) {

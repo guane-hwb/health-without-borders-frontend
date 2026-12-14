@@ -213,6 +213,33 @@ void main() {
       expect(find.text('AA:11:BB:22'), findsOneWidget);
     });
 
+    testWidgets('a refused device (readDevice returns null) leaves the UID '
+        'empty', (tester) async {
+      final draft = RegisterDraft();
+      int reads = 0;
+      await tester.pumpWidget(
+        _wrap(
+          Step3PatientData(
+            draft: draft,
+            onBack: () {},
+            onContinue: () {},
+            readDevice: () async {
+              reads++;
+              return null;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(_scanButton);
+      await tester.pumpAndSettle();
+
+      expect(reads, 1);
+      expect(draft.deviceUid, isNull);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
     testWidgets('NfcNotAvailableException shows the localized message', (
       tester,
     ) async {
@@ -257,7 +284,9 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
 
         var continued = false;
-        final draft = RegisterDraft();
+        final draft = RegisterDraft()
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(
@@ -310,7 +339,9 @@ void main() {
 
         for (final invalidWeight in ['-5', '0', '351', '18 kg', '18,4,2']) {
           var continued = false;
-          final draft = RegisterDraft();
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(
@@ -379,7 +410,9 @@ void main() {
 
         for (final invalidHeight in ['-10', '19', '251', '150 cm']) {
           var continued = false;
-          final draft = RegisterDraft();
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(
@@ -447,7 +480,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
 
       var continued = false;
-      final draft = RegisterDraft();
+      final draft = RegisterDraft()
+        ..biologicalSex = 'F'
+        ..nationalityCode = 'COL';
       await tester.pumpWidget(
         _wrap(
           Step3PatientData(
@@ -632,6 +667,8 @@ void main() {
 
       var continued = false;
       final draft = RegisterDraft()
+        ..biologicalSex = 'F'
+        ..nationalityCode = 'COL'
         ..weight = 70.5
         ..height = 175.0;
 
@@ -772,7 +809,7 @@ void main() {
 
           // Selección en Dropdown de Nacionalidad (ejecuta el callback de onChanged faltante)
           final natDropdown = find.ancestor(
-            of: find.textContaining('Colombiana'),
+            of: find.text('Seleccione...'),
             matching: find.byType(InkWell),
           );
           if (natDropdown.evaluate().isNotEmpty) {
@@ -832,7 +869,9 @@ void main() {
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.resetPhysicalSize);
 
-          final draft = RegisterDraft()..nationalityCode = 'INVALID_NAT';
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'INVALID_NAT';
           await tester.pumpWidget(
             _wrap(
               Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
@@ -872,7 +911,11 @@ void main() {
             findsNWidgets(2),
             reason: 'en el aviso y bajo el campo',
           );
-          expect(find.textContaining('Nacionalidad no válida'), findsOneWidget);
+          expect(
+            find.textContaining('Nacionalidad no válida'),
+            findsNWidgets(2),
+            reason: 'en el aviso y bajo el selector',
+          );
         },
       );
 
@@ -884,7 +927,10 @@ void main() {
           addTearDown(tester.view.resetPhysicalSize);
 
           var continued = false;
-          final draft = RegisterDraft()..ethnicity = '1';
+          final draft = RegisterDraft()
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL'
+            ..ethnicity = '1';
 
           await tester.pumpWidget(
             _wrap(
@@ -1110,7 +1156,10 @@ void main() {
         addTearDown(tester.view.reset);
 
         var continued = false;
-        final draft = RegisterDraft()..dob = DateTime(1995, 5, 20);
+        final draft = RegisterDraft()
+          ..dob = DateTime(1995, 5, 20)
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(
@@ -1152,7 +1201,10 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final draft = RegisterDraft()..dob = DateTime(1995, 5, 20);
+        final draft = RegisterDraft()
+          ..dob = DateTime(1995, 5, 20)
+          ..biologicalSex = 'F'
+          ..nationalityCode = 'COL';
         await tester.pumpWidget(
           _wrap(
             Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
@@ -1187,6 +1239,155 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('${es.formMissingPrefix}:'), findsNothing);
         expect(find.textContaining('${es.formFixPrefix}:'), findsNothing);
+      },
+    );
+  });
+
+  group(
+    'Step3PatientData — ramas residuales (blur, certificación y cierre de menú)',
+    () {
+      testWidgets(
+        'quitar foco tras corregir un documento inválido remueve el error en _validateDocOnBlur',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 2000);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final draft = RegisterDraft();
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final docField = find.byWidgetPredicate(
+            (w) => w is TextField && w.decoration?.hintText == 'Ej. 1098765432',
+          );
+          String? docError() =>
+              tester.widget<TextField>(docField).decoration?.errorText;
+
+          await tester.enterText(docField, '123#');
+          await tester.tap(find.text('Ej. Carmen'));
+          await tester.pumpAndSettle();
+          expect(docError(), isNotNull);
+
+          await tester.tap(docField);
+          await tester.pumpAndSettle();
+          final controller = tester.widget<TextField>(docField).controller!;
+          controller.text = '1098765432';
+          await tester.pump();
+
+          await tester.tap(find.text('Ej. Carmen'));
+          await tester.pumpAndSettle();
+
+          expect(docError(), isNull);
+        },
+      );
+
+      testWidgets(
+        'seleccionar "Sí" y "No" en certificación de tipo de sangre actualiza draft.isBloodTypeCertified',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 3000);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final draft = RegisterDraft();
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final bloodChip = find.text('O+');
+          await tester.ensureVisible(bloodChip);
+          await tester.tap(bloodChip);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.textContaining(
+              '¿El cuidador presentó certificado o examen?',
+              findRichText: true,
+            ),
+            findsOneWidget,
+          );
+          expect(draft.isBloodTypeCertified, isFalse);
+
+          final yesChip = find.text('Sí');
+          await tester.ensureVisible(yesChip);
+          await tester.tap(yesChip);
+          await tester.pumpAndSettle();
+
+          expect(draft.isBloodTypeCertified, isTrue);
+          expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+
+          final noChip = find.text('No');
+          await tester.ensureVisible(noChip);
+          await tester.tap(noChip);
+          await tester.pumpAndSettle();
+
+          expect(draft.isBloodTypeCertified, isFalse);
+        },
+      );
+
+      testWidgets(
+        'tocar dos veces seguidas un dropdown lo abre y lo cierra mediante controller.close()',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 2000);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final draft = RegisterDraft();
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final expandIcon = find.byIcon(Icons.expand_more).first;
+          await tester.ensureVisible(expandIcon);
+
+          await tester.tap(expandIcon);
+          await tester.pumpAndSettle();
+          expect(find.byType(MenuItemButton), findsWidgets);
+
+          await tester.tap(expandIcon, warnIfMissed: false);
+          await tester.pumpAndSettle();
+          expect(find.byType(MenuItemButton), findsNothing);
+        },
+      );
+    },
+  );
+
+  group('Step3PatientData — sin valores por defecto en sexo y nacionalidad', () {
+    testWidgets(
+      'un borrador nuevo no preselecciona sexo ni nacionalidad y Continuar exige ambos',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 3500);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final draft = RegisterDraft();
+        expect(draft.biologicalSex, isNull);
+        expect(draft.nationalityCode, isNull);
+
+        await tester.pumpWidget(
+          _wrap(
+            Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Seleccione...'), findsOneWidget);
+
+        await _reveal(tester, _continueButton);
+        await tester.tap(_continueButton);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Sexo biológico'), findsWidgets);
+        expect(find.textContaining('Nacionalidad'), findsWidgets);
       },
     );
   });

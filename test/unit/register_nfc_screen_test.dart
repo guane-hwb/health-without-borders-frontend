@@ -64,16 +64,16 @@ void main() {
       expect(RegisterDraft().firstLastName, equals(''));
     });
 
-    test('biologicalSex es "F" por defecto', () {
-      expect(RegisterDraft().biologicalSex, equals('F'));
+    test('biologicalSex es null por defecto', () {
+      expect(RegisterDraft().biologicalSex, isNull);
     });
 
-    test('nationalityCode es "COL" por defecto', () {
-      expect(RegisterDraft().nationalityCode, equals('COL'));
+    test('nationalityCode es null por defecto', () {
+      expect(RegisterDraft().nationalityCode, isNull);
     });
 
-    test('nationalityName es "Colombia" por defecto', () {
-      expect(RegisterDraft().nationalityName, equals('Colombia'));
+    test('nationalityName es null por defecto', () {
+      expect(RegisterDraft().nationalityName, isNull);
     });
 
     test('dob es null por defecto', () {

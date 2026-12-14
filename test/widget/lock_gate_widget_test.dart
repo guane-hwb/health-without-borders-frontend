@@ -1,3 +1,5 @@
+// test/widget/lock_gate_widget_test.dart
+
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
@@ -45,6 +47,9 @@ void main() {
         organizationId: 'org-1',
       ),
     );
+    when(() => authRepo.getLockFailures()).thenAnswer((_) async => 0);
+    when(() => authRepo.incrementLockFailures()).thenAnswer((_) async => 1);
+    when(() => authRepo.resetLockFailures()).thenAnswer((_) async {});
   });
 
   // El mismo builder que lib/src/app.dart: el bloqueo es una capa sobre el
@@ -248,8 +253,6 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
 
-        // El logout sigue en la red: el bloqueo cubre todavía, y debajo ya
-        // está el login, no la paciente.
         expect(tester.takeException(), isNull);
         expect(auth.logouts, 1);
         expect(find.byType(LockScreen), findsOneWidget);
@@ -381,6 +384,147 @@ void main() {
       expect(find.text('Consultas abiertas: 2'), findsOneWidget);
       semantics.dispose();
     });
+
+    testWidgets(
+      'el contador de fallos sobrevive a reabrir la pantalla de bloqueo',
+      (tester) async {
+        await pumpLocked(tester);
+
+        for (var i = 0; i < 4; i++) {
+          await tester.enterText(passwordField(), 'errada-$i');
+          await tester.tap(find.text('Desbloquear'));
+          await tester.pump();
+        }
+        expect(auth.logouts, 0);
+        expect(find.byType(LockScreen), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        await pumpLocked(tester);
+
+        await tester.enterText(passwordField(), 'errada-5');
+        await tester.tap(find.text('Desbloquear'));
+        await tester.pumpAndSettle();
+
+        expect(auth.logouts, 1);
+        expect(find.byType(LockScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('LockController — ciclo de vida de la aplicación', () {
+    test('ignora cambios de ciclo de vida cuando no hay usuario activo', () {
+      localLockedNotifier.value = false;
+      when(() => authRepo.currentUser).thenReturn(null);
+      final controller = LockController(
+        authRepository: authRepo,
+        backgroundTimeout: const Duration(minutes: 5),
+      );
+      addTearDown(controller.dispose);
+
+      controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+      controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+      expect(localLockedNotifier.value, isFalse);
+    });
+
+    test(
+      'bloquea al reanudar si el tiempo en segundo plano supera backgroundTimeout',
+      () {
+        localLockedNotifier.value = false;
+        final controller = LockController(
+          authRepository: authRepo,
+          foregroundTimeout: const Duration(minutes: 10),
+          backgroundTimeout: Duration.zero,
+        );
+        addTearDown(controller.dispose);
+
+        controller.recordUserActivity();
+        controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+        controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+        expect(localLockedNotifier.value, isTrue);
+      },
+    );
+
+    test(
+      'reinicia el timer de inactividad al reanudar antes de backgroundTimeout',
+      () {
+        fakeAsync((async) {
+          localLockedNotifier.value = false;
+          final controller = LockController(
+            authRepository: authRepo,
+            foregroundTimeout: const Duration(minutes: 10),
+            backgroundTimeout: const Duration(minutes: 5),
+          );
+
+          controller.recordUserActivity();
+          controller.didChangeAppLifecycleState(AppLifecycleState.inactive);
+
+          async.elapse(const Duration(minutes: 2));
+          controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+          expect(localLockedNotifier.value, isFalse);
+
+          async.elapse(const Duration(minutes: 9));
+          expect(localLockedNotifier.value, isFalse);
+
+          async.elapse(const Duration(minutes: 1));
+          expect(localLockedNotifier.value, isTrue);
+
+          controller.dispose();
+        });
+      },
+    );
+  });
+
+  group('LockScreen — visibilidad y envío por teclado', () {
+    late _LockAuth auth;
+
+    setUp(() => auth = _LockAuth());
+
+    Finder passwordField() => find.descendant(
+      of: find.byType(LockScreen),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets(
+      'alterna la visibilidad de la contraseña al tocar el ícono del ojo',
+      (tester) async {
+        await tester.pumpWidget(_LockedApp(auth: auth));
+        auth.setLocalLocked(true);
+        await tester.pump();
+
+        expect(tester.widget<TextField>(passwordField()).obscureText, isTrue);
+        expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.visibility_outlined));
+        await tester.pump();
+
+        expect(tester.widget<TextField>(passwordField()).obscureText, isFalse);
+        expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+        await tester.pump();
+
+        expect(tester.widget<TextField>(passwordField()).obscureText, isTrue);
+      },
+    );
+
+    testWidgets('desbloquea al enviar el formulario desde el teclado (done)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_LockedApp(auth: auth));
+      auth.setLocalLocked(true);
+      await tester.pump();
+
+      await tester.enterText(passwordField(), _LockAuth.password);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(find.byType(LockScreen), findsNothing);
+      expect(find.text('Alergias: Penicilina'), findsOneWidget);
+    });
   });
 }
 
@@ -404,6 +548,7 @@ class _LockAuth extends Fake implements AuthRepository {
 
   Completer<void>? logoutGate;
   int logouts = 0;
+  int lockFailures = 0;
 
   @override
   UserSession? get currentUser => _session.value;
@@ -431,9 +576,19 @@ class _LockAuth extends Fake implements AuthRepository {
   Future<void> logout({bool wipeLocalData = false}) async {
     logouts++;
     await logoutGate?.future;
+    lockFailures = 0;
     _locked.value = false;
     _session.value = null;
   }
+
+  @override
+  Future<int> getLockFailures() async => lockFailures;
+
+  @override
+  Future<int> incrementLockFailures() async => ++lockFailures;
+
+  @override
+  Future<void> resetLockFailures() async => lockFailures = 0;
 }
 
 /// La app con el mismo `builder` que lib/src/app.dart (sin la franja de la

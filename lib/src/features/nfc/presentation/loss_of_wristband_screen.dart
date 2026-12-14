@@ -7,7 +7,6 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error_codes.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/locale_switcher.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import 'profile/patient_profile_screen.dart';
 
 class LossOfWristbandScreen extends StatefulWidget {
@@ -18,7 +17,6 @@ class LossOfWristbandScreen extends StatefulWidget {
 }
 
 class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
-  String _docType = 'TI';
   final _docCtrl = TextEditingController();
   final _fnCtrl = TextEditingController();
   final _lnCtrl = TextEditingController();
@@ -26,30 +24,6 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
   DateTime? _dob;
   bool _searching = false;
   String? _error;
-
-  static const Map<String, String> _docTypes = {
-    'TI': 'TI — Tarjeta de identidad',
-    'CC': 'CC — Cédula de ciudadanía',
-    'RC': 'RC — Registro civil',
-    'CE': 'CE — Cédula de extranjería',
-    'PA': 'PA — Pasaporte',
-    'PE': 'PE — Permiso especial',
-    'PT': 'PT — PPT',
-    'MS': 'MS — Menor sin ID',
-    'AS': 'AS — Adulto sin ID',
-  };
-
-  static const Map<String, String> _docTypesShort = {
-    'TI': 'TI',
-    'CC': 'CC',
-    'RC': 'RC',
-    'CE': 'CE',
-    'PA': 'PA',
-    'PE': 'PE',
-    'PT': 'PT',
-    'MS': 'MS',
-    'AS': 'AS',
-  };
 
   @override
   void dispose() {
@@ -84,6 +58,86 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
   String _formatDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  static bool _isMinor(DateTime dob) {
+    final now = DateTime.now();
+    int age = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age < 18;
+  }
+
+  Future<String?> _askMinorAccessReason() async {
+    final bool isEs = AppStrings.of(context).isEs;
+    String selected = 'lost_wristband';
+    final options = <(String, String)>[
+      (
+        'lost_wristband',
+        isEs
+            ? 'Dispositivo NFC perdido o dañado'
+            : 'NFC device lost or damaged',
+      ),
+      ('guardian_absent', isEs ? 'Cuidador ausente' : 'Guardian absent'),
+      ('emergency', isEs ? 'Emergencia clínica' : 'Clinical emergency'),
+    ];
+
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(
+            isEs ? 'Acceso excepcional a menor' : 'Exceptional access to minor',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isEs
+                    ? 'Está buscando la historia clínica de un menor sin su dispositivo del cuidador. Seleccione el motivo para registrarlo en la auditoría:'
+                    : 'You are searching a minor\'s medical record without their guardian device. Select a reason to log for audit:',
+              ),
+              const SizedBox(height: 12),
+              RadioGroup<String>(
+                groupValue: selected,
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selected = v);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (code, label) in options)
+                      RadioListTile<String>(
+                        value: code,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(
+                          label,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: Text(isEs ? 'Cancelar' : 'Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(selected),
+              child: Text(isEs ? 'Continuar' : 'Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _search() async {
     if (_docCtrl.text.trim().isEmpty ||
         _dob == null ||
@@ -92,6 +146,13 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
       setState(() => _error = 'searchFieldsRequired');
       return;
     }
+
+    String? accessReason;
+    if (_isMinor(_dob!)) {
+      accessReason = await _askMinorAccessReason();
+      if (accessReason == null || !mounted) return;
+    }
+
     setState(() {
       _searching = true;
       _error = null;
@@ -107,6 +168,7 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
         firstName: _fnCtrl.text.trim(),
         lastName: _lnCtrl.text.trim(),
         guardianName: _gnCtrl.text.trim().isEmpty ? null : _gnCtrl.text.trim(),
+        accessReason: accessReason,
       );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -200,32 +262,13 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
                         _PrivacyBanner(message: s.searchPrivacyNotice),
                         const SizedBox(height: 20),
 
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 100,
-                              child: _DocTypeDropdown(
-                                value: _docType,
-                                docTypes: _docTypes,
-                                docTypesShort: _docTypesShort,
-                                onChanged: (v) {
-                                  if (v != null) setState(() => _docType = v);
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _LabeledField(
-                                label: s.documentNumberLabel,
-                                hint: 'Ej. 1098765432',
-                                controller: _docCtrl,
-                                requiredField: true,
-                                helper: s.minThreeChars,
-                                keyboardType: TextInputType.number,
-                              ),
-                            ),
-                          ],
+                        _LabeledField(
+                          label: s.documentNumberLabel,
+                          hint: 'Ej. 1098765432',
+                          controller: _docCtrl,
+                          requiredField: true,
+                          helper: s.minThreeChars,
+                          keyboardType: TextInputType.number,
                         ),
                         const SizedBox(height: 14),
 
@@ -362,115 +405,9 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
                 ),
               ],
             ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
-            ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DocTypeDropdown extends StatelessWidget {
-  const _DocTypeDropdown({
-    required this.value,
-    required this.docTypes,
-    required this.docTypesShort,
-    required this.onChanged,
-  });
-
-  final String value;
-  final Map<String, String> docTypes;
-  final Map<String, String> docTypesShort;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            children: [
-              Text(
-                s.documentTypeLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Text(
-                '*',
-                style: TextStyle(
-                  color: AppColors.error,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: AppColors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFB0B8C4), width: 1.5),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: value,
-              icon: const Icon(
-                Icons.keyboard_arrow_down,
-                size: 20,
-                color: AppColors.textSecondary,
-              ),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-              selectedItemBuilder: (_) => docTypesShort.entries.map((e) {
-                return Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    e.value,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                );
-              }).toList(),
-              items: docTypes.entries.map((e) {
-                return DropdownMenuItem<String>(
-                  value: e.key,
-                  child: Text(
-                    e.value,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                );
-              }).toList(),
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

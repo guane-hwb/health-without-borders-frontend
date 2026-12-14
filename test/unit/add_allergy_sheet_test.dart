@@ -334,7 +334,9 @@ void main() {
     testWidgets('disposes controllers without errors', (tester) async {
       await _pumpSheet(tester, onAdd: (_) {});
 
-      await tester.pumpWidget(_wrap(const SizedBox.shrink()));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      expect(find.byType(AddAllergySheet), findsNothing);
     });
   });
 

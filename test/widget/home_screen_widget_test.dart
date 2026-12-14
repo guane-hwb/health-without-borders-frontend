@@ -80,7 +80,6 @@ class FakeAuthRepository extends Mock implements AuthRepository {
         );
   }
 
-  @override
   Future<UserSession?> getCurrentUser() async => currentUser;
 
   @override
@@ -531,6 +530,9 @@ void main() {
     testWidgets('el aviso al cerrar sesión cuenta solo lo propio', (
       tester,
     ) async {
+      HomeScreen.debugIsWebOverride = false;
+      addTearDown(() => HomeScreen.debugIsWebOverride = null);
+
       await tester.pumpWidget(_wrapHome(user: _session(UserRole.doctor)));
       await tester.pumpAndSettle();
 
@@ -984,7 +986,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2 requieren intervención'), findsOneWidget);
+        expect(find.text('2 registros necesitan revisión'), findsOneWidget);
         expect(find.byIcon(Icons.cloud_upload_outlined), findsOneWidget);
       },
     );
@@ -1041,7 +1043,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('1 requieren intervención'), findsOneWidget);
+        expect(
+          find.textContaining('1 registro necesita revisión'),
+          findsOneWidget,
+        );
       },
     );
 

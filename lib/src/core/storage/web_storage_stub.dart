@@ -13,3 +13,5 @@ Future<List<MapEntry<String, String>>> listWebStorageEntries(
 ) async => const <MapEntry<String, String>>[];
 
 Future<void> deleteWebStorageByPrefix(String prefix) async {}
+
+void setWebBeforeUnloadWarning(bool enabled) {}

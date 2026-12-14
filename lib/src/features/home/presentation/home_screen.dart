@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import '../../../core/di/app_scope.dart';
 import '../../../core/i18n/app_strings.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../core/storage/web_storage.dart' as web_storage;
+import '../../../core/sync/sync_engine.dart';
 import '../../../design/tokens/app_colors.dart';
+import '../../../shared/widgets/adaptive_layout.dart';
 import '../../../shared/widgets/hwb_logo.dart';
 import '../../../shared/widgets/locale_switcher.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../auth/domain/user_session.dart';
 import '../../auth/presentation/change_password_screen.dart';
-import '../../../core/sync/sync_engine.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -36,7 +37,6 @@ class HomeScreen extends StatelessWidget {
   /// Asks before signing out, warning about records still pending.
   static Future<void> confirmLogout(BuildContext context) async {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
     final scope = AppScope.of(context);
     final name = scope.currentUser?.fullName ?? '';
     final dialogContext = context;
@@ -87,12 +87,8 @@ class HomeScreen extends StatelessWidget {
                 ),
                 child: Text(
                   _isWeb
-                      ? (isEs
-                            ? 'Atención: $totalPending registro(s) no se pudieron sincronizar. Al cerrar sesión se ELIMINARÁN de este navegador y no se podrán recuperar.'
-                            : 'Warning: $totalPending record(s) could not be synced. Signing out will DELETE them from this browser and they cannot be recovered.')
-                      : (isEs
-                            ? 'Atención: Hay $totalPending registro(s) pendiente(s) por sincronizar en este dispositivo.'
-                            : 'Warning: There are $totalPending pending record(s) on this device.'),
+                      ? s.logoutPendingWebWarning(totalPending)
+                      : s.logoutPendingMobileWarning(totalPending),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF856404),
@@ -152,7 +148,6 @@ class HomeScreen extends StatelessWidget {
 
   void _navigateToLossWristband(BuildContext context) {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
     final scope = AppScope.of(context);
     final isOnline = scope.syncEngine.isOnline.value;
 
@@ -167,13 +162,7 @@ class HomeScreen extends StatelessWidget {
                 size: 20,
               ),
               const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  isEs
-                      ? 'Sin conexión a Internet. Por favor, conéctese a una red para realizar búsquedas.'
-                      : 'No Internet connection. Please connect to a network to perform searches.',
-                ),
-              ),
+              Expanded(child: Text(s.offlineSearchRequired)),
             ],
           ),
           backgroundColor: AppColors.error,
@@ -220,14 +209,12 @@ class HomeScreen extends StatelessWidget {
                   user: user,
                   greeting: _greeting(AppStrings.of(context)),
                 ),
-                Expanded(child: _buildBody(context, user)),
+                Expanded(
+                  child: AdaptiveTextScale(
+                    child: AdaptiveContent(child: _buildBody(context, user)),
+                  ),
+                ),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),
@@ -246,7 +233,6 @@ class HomeScreen extends StatelessWidget {
 
   Widget _buildUnknownRoleBody(BuildContext context) {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -256,9 +242,7 @@ class HomeScreen extends StatelessWidget {
             const Icon(Icons.lock_outline, size: 48, color: AppColors.error),
             const SizedBox(height: 16),
             Text(
-              isEs
-                  ? 'Rol no soportado en esta versión'
-                  : 'Unsupported role in this version',
+              s.unsupportedRoleTitle,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 18,
@@ -268,9 +252,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              isEs
-                  ? 'Por favor, comuníquese con el administrador para verificar sus permisos o actualice la app.'
-                  : 'Please contact an administrator to verify your permissions or update the app.',
+              s.unsupportedRoleBody,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
@@ -288,7 +270,7 @@ class HomeScreen extends StatelessWidget {
   Widget _buildSuperadminBody(BuildContext context) {
     final s = AppStrings.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 80),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 80),
       children: [
         _ActionCard(
           icon: Icons.business_outlined,
@@ -307,7 +289,7 @@ class HomeScreen extends StatelessWidget {
           subtitle: s.brigadeStatsSubtitle,
           onTap: () => Navigator.of(context).pushNamed(AppRoutes.brigadeStats),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 12),
         _AccountButtons(onLogout: () => unawaited(confirmLogout(context))),
       ],
     );
@@ -316,7 +298,7 @@ class HomeScreen extends StatelessWidget {
   Widget _buildOrgAdminBody(BuildContext context) {
     final s = AppStrings.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 80),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 80),
       children: [
         _ActionCard(
           icon: Icons.people_alt_outlined,
@@ -327,13 +309,19 @@ class HomeScreen extends StatelessWidget {
           onTap: () => Navigator.of(context).pushNamed(AppRoutes.manageUsers),
         ),
         const SizedBox(height: 14),
-        _ActionCard(
-          icon: Icons.search_rounded,
-          iconBg: const Color(0xFFE3F2FD),
-          iconColor: const Color(0xFF1565C0),
-          title: s.actionSearchPatient,
-          subtitle: s.actionSearchPatientSubAdmin,
-          onTap: () => _navigateToLossWristband(context),
+        ValueListenableBuilder<bool>(
+          valueListenable: AppScope.of(context).syncEngine.isOnline,
+          builder: (context, isOnline, _) => _ActionCard(
+            icon: Icons.search_rounded,
+            iconBg: const Color(0xFFE3F2FD),
+            iconColor: const Color(0xFF1565C0),
+            title: s.actionSearchPatient,
+            subtitle: isOnline
+                ? s.actionSearchPatientSubAdmin
+                : s.requiresConnection,
+            dimmed: !isOnline,
+            onTap: () => _navigateToLossWristband(context),
+          ),
         ),
         const SizedBox(height: 14),
         _ActionCard(
@@ -345,7 +333,7 @@ class HomeScreen extends StatelessWidget {
           onTap: () =>
               Navigator.of(context).pushNamed(AppRoutes.brigadeStatsOrg),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 12),
         _AccountButtons(onLogout: () => unawaited(confirmLogout(context))),
       ],
     );
@@ -354,7 +342,7 @@ class HomeScreen extends StatelessWidget {
   Widget _buildClinicalBody(BuildContext context, UserSession user) {
     final s = AppStrings.of(context);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 80),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 80),
       children: [
         _ActionCard(
           icon: Icons.nfc_rounded,
@@ -376,13 +364,19 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
-        _ActionCard(
-          icon: Icons.search_rounded,
-          iconBg: const Color(0xFFFCF4E1),
-          iconColor: const Color(0xFFE6A817),
-          title: s.actionSearchPatient,
-          subtitle: s.actionSearchPatientSub,
-          onTap: () => _navigateToLossWristband(context),
+        ValueListenableBuilder<bool>(
+          valueListenable: AppScope.of(context).syncEngine.isOnline,
+          builder: (context, isOnline, _) => _ActionCard(
+            icon: Icons.search_rounded,
+            iconBg: const Color(0xFFFCF4E1),
+            iconColor: const Color(0xFFE6A817),
+            title: s.actionSearchPatient,
+            subtitle: isOnline
+                ? s.actionSearchPatientSub
+                : s.requiresConnection,
+            dimmed: !isOnline,
+            onTap: () => _navigateToLossWristband(context),
+          ),
         ),
         const SizedBox(height: 14),
         _SyncCard(
@@ -393,7 +387,7 @@ class HomeScreen extends StatelessWidget {
             }
           },
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 12),
         _AccountButtons(onLogout: () => unawaited(confirmLogout(context))),
       ],
     );
@@ -412,7 +406,7 @@ class _Header extends StatelessWidget {
       UserRole.orgAdmin => s.roleOrgAdmin,
       UserRole.doctor => s.roleDoctor,
       UserRole.nurse => s.roleNurse,
-      UserRole.unknown => s.isEs ? 'Desconocido' : 'Unknown',
+      UserRole.unknown => s.roleUnknown,
     };
   }
 
@@ -455,7 +449,7 @@ class _Header extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             '$greeting,',
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+            style: const TextStyle(color: AppColors.white, fontSize: 14),
           ),
           const SizedBox(height: 2),
           Text(
@@ -481,7 +475,7 @@ class _Header extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
+                      color: Colors.black.withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -512,7 +506,7 @@ class _Header extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.orange.shade800,
+                        color: AppColors.warningStrong,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
@@ -553,6 +547,7 @@ class _ActionCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.dimmed = false,
   });
 
   final IconData icon;
@@ -561,10 +556,11 @@ class _ActionCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final card = Material(
       color: AppColors.white,
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
@@ -630,6 +626,7 @@ class _ActionCard extends StatelessWidget {
         ),
       ),
     );
+    return dimmed ? Opacity(opacity: 0.55, child: card) : card;
   }
 }
 
@@ -690,6 +687,9 @@ class _SyncCardState extends State<_SyncCard> {
 
   @override
   void dispose() {
+    if (HomeScreen._isWeb) {
+      web_storage.setWebBeforeUnloadWarning(false);
+    }
     if (_engineRef != null) {
       _engineRef!.pendingCount.removeListener(_onPendingChanged);
       _engineRef!.blockedCount.removeListener(_onPendingChanged);
@@ -721,6 +721,9 @@ class _SyncCardState extends State<_SyncCard> {
     } catch (_) {}
 
     if (mounted) {
+      if (HomeScreen._isWeb) {
+        web_storage.setWebBeforeUnloadWarning(pending + blocked > 0);
+      }
       setState(() {
         _pendingCount = pending;
         _blockedCount = blocked;
@@ -736,21 +739,19 @@ class _SyncCardState extends State<_SyncCard> {
 
     final String queue = switch ((_pendingCount, _blockedCount)) {
       (0, 0) => s.actionPendingSyncEmpty,
-      (0, _) => '$_blockedCount requieren intervención',
+      (0, _) => s.syncNeedsReview(_blockedCount),
       (_, 0) => s.actionPendingSyncCount(_pendingCount),
       _ =>
-        '${s.actionPendingSyncCount(_pendingCount)} · $_blockedCount requieren intervención',
+        '${s.actionPendingSyncCount(_pendingCount)} · ${s.syncNeedsReview(_blockedCount)}',
     };
-    final String subtitle = switch (_noticeCount) {
-      0 => queue,
-      1 => '$queue · ${s.isEs ? '1 aviso' : '1 notice'}',
-      _ => '$queue · $_noticeCount ${s.isEs ? 'avisos' : 'notices'}',
-    };
+    final String subtitle = _noticeCount == 0
+        ? queue
+        : '$queue · ${s.syncNoticeCount(_noticeCount)}';
 
     final hasTotalPending = _pendingCount > 0 || _blockedCount > 0;
     final totalBadge = _pendingCount + _blockedCount;
 
-    return Material(
+    final card = Material(
       color: AppColors.white,
       borderRadius: BorderRadius.circular(16),
       elevation: 0,
@@ -818,9 +819,9 @@ class _SyncCardState extends State<_SyncCard> {
                       style: TextStyle(
                         fontSize: 13,
                         color: _blockedCount > 0
-                            ? AppColors.error
+                            ? AppColors.riskRed
                             : (_pendingCount > 0
-                                  ? const Color(0xFFB8860B)
+                                  ? AppColors.warningText
                                   : AppColors.textSecondary),
                       ),
                     ),
@@ -834,8 +835,8 @@ class _SyncCardState extends State<_SyncCard> {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: _blockedCount > 0
-                        ? AppColors.error
-                        : const Color(0xFFD4A017),
+                        ? AppColors.riskRed
+                        : AppColors.warningStrong,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -857,6 +858,44 @@ class _SyncCardState extends State<_SyncCard> {
           ),
         ),
       ),
+    );
+
+    if (!HomeScreen._isWeb || !hasTotalPending) return card;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3CD),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFFEEBA)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: Color(0xFF856404),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.webUnsentChangesWarning(totalBadge),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF856404),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        card,
+      ],
     );
   }
 }
@@ -881,12 +920,7 @@ class _AccountButtons extends StatelessWidget {
             size: 16,
             color: AppColors.textSecondary,
           ),
-          label: Text(
-            AppStrings.of(context).isEs
-                ? 'Cambiar contraseña'
-                : 'Change password',
-            style: style,
-          ),
+          label: Text(AppStrings.of(context).changePassword, style: style),
         ),
         TextButton.icon(
           onPressed: onLogout,

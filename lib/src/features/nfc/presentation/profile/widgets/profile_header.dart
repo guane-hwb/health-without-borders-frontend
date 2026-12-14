@@ -16,6 +16,7 @@ class ProfileHeader extends StatelessWidget {
     this.lastSyncedAt,
     this.isSyncing = false,
     this.onSync,
+    this.compact = false,
   });
 
   final PatientFullRecord patient;
@@ -24,6 +25,7 @@ class ProfileHeader extends StatelessWidget {
   final String? lastSyncedAt;
   final bool isSyncing;
   final VoidCallback? onSync;
+  final bool compact;
 
   int? get _age => helpers.computeAge(patient.patientInfo.dob, DateTime.now());
 
@@ -46,6 +48,54 @@ class ProfileHeader extends StatelessWidget {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
+    if (compact) {
+      return Row(
+        children: [
+          IconButton(
+            onPressed: onBack,
+            tooltip: s.back,
+            icon: const Icon(Icons.arrow_back, color: AppColors.white),
+          ),
+          Expanded(
+            child: Text(
+              patient.patientInfo.fullName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (onSync != null)
+            Semantics(
+              label: s.syncBtn,
+              button: true,
+              enabled: !isSyncing,
+              child: IconButton(
+                onPressed: isSyncing ? null : onSync,
+                tooltip: s.syncBtn,
+                icon: isSyncing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            AppColors.white,
+                          ),
+                        ),
+                      )
+                    : const Icon(Icons.sync_rounded, color: AppColors.white),
+              ),
+            ),
+          const LanguageToggle(),
+          const SizedBox(width: 4),
+        ],
+      );
+    }
+
     return Container(
       color: AppColors.primary,
       padding: const EdgeInsets.fromLTRB(8, 6, 14, 14),
@@ -56,6 +106,7 @@ class ProfileHeader extends StatelessWidget {
             children: [
               IconButton(
                 onPressed: onBack,
+                tooltip: s.back,
                 icon: const Icon(Icons.arrow_back, color: AppColors.white),
               ),
               const Spacer(),
@@ -66,6 +117,7 @@ class ProfileHeader extends StatelessWidget {
                   enabled: !isSyncing,
                   child: IconButton(
                     onPressed: isSyncing ? null : onSync,
+                    tooltip: isEs ? 'Sincronizar cambios' : 'Sync changes',
                     icon: isSyncing
                         ? const SizedBox(
                             width: 20,
@@ -156,7 +208,101 @@ class ProfileHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
+                  Expanded(
+                    child: Text(
+                      s.unsyncedChanges,
+                      style: const TextStyle(
+                        color: AppColors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileHeaderDetails extends StatelessWidget {
+  const ProfileHeaderDetails({
+    super.key,
+    required this.patient,
+    required this.hasUnsyncedChanges,
+  });
+
+  final PatientFullRecord patient;
+  final bool hasUnsyncedChanges;
+
+  @override
+  Widget build(BuildContext context) {
+    final age = helpers.computeAge(patient.patientInfo.dob, DateTime.now());
+    final docNumber = patient.patientInfo.identification.documentNumber;
+    final s = AppStrings.of(context);
+    final sexLabel = helpers.sexLabel(s, patient.patientInfo.biologicalSex);
+    final docTypeLabel = helpers.docTypeLabel(
+      s,
+      patient.patientInfo.identification.documentType,
+    );
+
+    return Container(
+      color: AppColors.primary,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Avatar(
+                initials: helpers.computeInitials(patient.patientInfo.fullName),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    if (age != null)
+                      PillChip(
+                        label: '$age ${s.yearsOldSuffix} · $sexLabel',
+                        filled: true,
+                      ),
+                    if (docNumber.isNotEmpty)
+                      PillChip(
+                        label: '$docTypeLabel $docNumber',
+                        filled: false,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (hasUnsyncedChanges) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFFB300),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFB300).withValues(alpha: 0.55),
+                        blurRadius: 5,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
                     s.unsyncedChanges,
                     style: const TextStyle(
                       color: AppColors.white,
@@ -164,8 +310,8 @@ class ProfileHeader extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ],
@@ -226,8 +372,8 @@ class PillChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: filled
-            ? Colors.white.withValues(alpha: 0.28)
-            : Colors.white.withValues(alpha: 0.14),
+            ? Colors.black.withValues(alpha: 0.24)
+            : Colors.black.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
       ),
@@ -250,20 +396,33 @@ class LanguageToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocale.of(context);
     final isEs = loc.locale == 'es';
-    return GestureDetector(
-      onTap: () => loc.setLocale(isEs ? 'en' : 'es'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.25),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            LangDot(label: 'ES', selected: isEs),
-            const SizedBox(width: 2),
-            LangDot(label: 'EN', selected: !isEs),
-          ],
+    return Semantics(
+      button: true,
+      label: isEs ? 'Cambiar idioma a inglés' : 'Switch language to Spanish',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => loc.setLocale(isEs ? 'en' : 'es'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  LangDot(label: 'ES', selected: isEs),
+                  const SizedBox(width: 2),
+                  LangDot(label: 'EN', selected: !isEs),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -74,9 +74,11 @@ dart pub global activate fvm
 Design work is maintained in Figma.
 Implementation guidance lives in `docs/development/figma-to-flutter.md`.
 
-## License
+## Ownership and License
 
-This project is licensed under the MIT License.
+Health Without Borders is owned and maintained by **GUANE ENTERPRISES S.A.S.**, which holds the copyright of the source code and the "Health Without Borders" and "HWB" marks (see [PROJECT_CHARTER.md](PROJECT_CHARTER.md#trademark-identification)).
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE). Bundled assets and dependency licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Community
 
@@ -86,4 +88,4 @@ Questions, ideas, or feedback? Join the conversation in our public [GitHub Discu
 * **Q&A** — ask the development team
 * **Ideas** — propose features and improvements
 
-Please review our [Code of Conduct](CODE_OF_CONDUCT.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before participating.
+Please review our [Code of Conduct](CODE_OF_CONDUCT.md) and [CONTRIBUTING.md](CONTRIBUTING.md) before participating. Who owns the project, who does what and how decisions are made: [GOVERNANCE.md](GOVERNANCE.md).
