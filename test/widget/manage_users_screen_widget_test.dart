@@ -424,7 +424,7 @@ void main() {
       expect(find.textContaining('Todos'), findsOneWidget);
       expect(find.textContaining('Doctores'), findsOneWidget);
       expect(find.textContaining('Enfermería'), findsOneWidget);
-      expect(find.textContaining('Coord'), findsAtLeastNWidgets(1));
+      expect(find.textContaining('Administrador'), findsAtLeastNWidgets(1));
     });
 
     testWidgets('filtro "Doctores" muestra solo doctores', (tester) async {
@@ -461,7 +461,9 @@ void main() {
       await tester.pumpWidget(buildTestApp(fakeRepo));
       await tester.pumpAndSettle();
 
-      final filterChip = find.textContaining('Coord (');
+      final filterChip = find.textContaining(
+        RegExp(r'^Administrador \(\d+\)$'),
+      );
       await tester.ensureVisible(filterChip);
       await tester.tap(filterChip, warnIfMissed: false);
       await tester.pumpAndSettle();

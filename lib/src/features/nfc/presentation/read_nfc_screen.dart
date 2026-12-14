@@ -25,7 +25,6 @@ import '../../../core/nfc/nfc_session_types.dart'
 import '../../../core/nfc/nfc_session_manager.dart' show normalizeNfcUid;
 import '../../../core/nfc/nfc_triage_payload.dart';
 import '../../../design/tokens/app_colors.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'loss_of_wristband_screen.dart';
 import 'profile/patient_profile_screen.dart';
@@ -501,25 +500,20 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
   Future<void> _confirmEmergencyAccess() async {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text(isEs ? 'Acceso de emergencia' : 'Emergency access'),
-        content: Text(
-          isEs
-              ? 'Va a ver datos de un menor sin la autorización del cuidador. Este acceso queda registrado. ¿Continuar?'
-              : 'You are about to view a minor\'s data without the guardian\'s authorisation. This access is logged. Continue?',
-        ),
+        title: Text(s.emergencyAccessTitle),
+        content: Text(s.emergencyAccessDialogBody),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(isEs ? 'Cancelar' : 'Cancel'),
+            child: Text(s.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             child: Text(
-              isEs ? 'Continuar' : 'Continue',
+              s.continueBtn,
               style: const TextStyle(color: AppColors.error),
             ),
           ),
@@ -530,27 +524,46 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   }
 
   Future<void> _emergencyAccess() async {
-    final triage = _offlineTriage;
+    final triage = _offlineTriage ?? _onlineTriage;
     if (triage == null) return;
 
+    final bool isOfflineFlow = _offlineGuardianRequired;
     final scope = AppScope.of(context);
     final user = scope.authRepository.currentUser;
-    await scope.localDatabase.logEmergencyAccess(
-      patientUid: _patientDeviceUid ?? '',
-      patientName: '${triage.firstName} ${triage.lastName}'.trim(),
-      userId: user?.id,
-      ownerUserId: user?.id,
-      organizationId: user?.organizationId,
-    );
+    if (isOfflineFlow) {
+      await scope.localDatabase.logEmergencyAccess(
+        patientUid: _patientDeviceUid ?? '',
+        patientName: '${triage.firstName} ${triage.lastName}'.trim(),
+        userId: user?.id,
+        ownerUserId: user?.id,
+        organizationId: user?.organizationId,
+      );
+    } else {
+      await scope.localDatabase.logEmergencyAccess(
+        patientUid: _patientDeviceUid ?? '',
+        patientName: '${triage.firstName} ${triage.lastName}'.trim(),
+        userId: user?.id,
+        ownerUserId: user?.id,
+        organizationId: user?.organizationId,
+        reason: 'online_emergency',
+      );
+    }
 
     final record = NfcGuardianPayload.reconstruct(
       triage: triage,
       guardianRecord: null,
       patientDeviceUid: _patientDeviceUid ?? '',
     );
-    await _warnIfRetiredListMissing();
-    if (!mounted) return;
-    await _openProfile(record, readOnly: true, offline: true, emergency: true);
+    if (isOfflineFlow) {
+      await _warnIfRetiredListMissing();
+      if (!mounted) return;
+    }
+    await _openProfile(
+      record,
+      readOnly: true,
+      offline: isOfflineFlow,
+      emergency: true,
+    );
   }
 
   Future<String?> _askManualGuardianReason() async {
@@ -701,14 +714,11 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         _scanning = false;
         _errorMessage = retired ?? _apiErrorMessage(e);
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _scanning = false;
-        _errorMessage = e
-            .toString()
-            .replaceAll('Exception: ', '')
-            .replaceAll('StateError: ', '');
+        _errorMessage = AppStrings.of(context).nfcApiGenericError;
       });
     }
   }
@@ -769,7 +779,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     return Scaffold(
-      backgroundColor: AppColors.primaryStrong,
+      backgroundColor: AppColors.primary,
       body: SafeArea(
         child: Stack(
           children: [
@@ -789,12 +799,6 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
                       : (_step2 ? _buildGuardianStep(s) : _buildPatientStep(s)),
                 ),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),
@@ -865,6 +869,49 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
             onToggle: () =>
                 setState(() => _manualPanelExpanded = !_manualPanelExpanded),
             onSubmit: _scanning ? null : _submitPatientFromForm,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmergencyAccessCard(AppStrings s) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: _scanning ? null : _confirmEmergencyAccess,
+              icon: const Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: AppColors.white,
+              ),
+              label: Text(
+                s.emergencyAccessTitle,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.emergencyAccessSummaryHint,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.white,
+              fontSize: 12,
+              height: 1.3,
+            ),
           ),
         ],
       ),
@@ -949,48 +996,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
 
           const SizedBox(height: 28),
 
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton.icon(
-                    onPressed: _scanning ? null : _confirmEmergencyAccess,
-                    icon: const Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: AppColors.white,
-                    ),
-                    label: Text(
-                      isEs ? 'Acceso de emergencia' : 'Emergency access',
-                      style: const TextStyle(
-                        color: AppColors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isEs
-                      ? 'Muestra los datos de triaje del chip (identificación, documento, alergias, tipo de sangre y condiciones crónicas). Queda registrado.'
-                      : 'Shows the chip triage data (identification, ID document, allergies, blood type and chronic conditions). It is logged.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 12,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          _buildEmergencyAccessCard(s),
         ],
       ),
     );
@@ -1115,6 +1121,11 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
               ),
             ),
           ),
+
+          if (_onlineTriage != null) ...[
+            const SizedBox(height: 16),
+            _buildEmergencyAccessCard(s),
+          ],
         ],
       ),
     );

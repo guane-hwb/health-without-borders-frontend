@@ -70,12 +70,12 @@ class ProfileHeader extends StatelessWidget {
           ),
           if (onSync != null)
             Semantics(
-              label: isEs ? 'Sincronizar cambios' : 'Sync changes',
+              label: s.syncBtn,
               button: true,
               enabled: !isSyncing,
               child: IconButton(
                 onPressed: isSyncing ? null : onSync,
-                tooltip: isEs ? 'Sincronizar cambios' : 'Sync changes',
+                tooltip: s.syncBtn,
                 icon: isSyncing
                     ? const SizedBox(
                         width: 20,
@@ -97,7 +97,7 @@ class ProfileHeader extends StatelessWidget {
     }
 
     return Container(
-      color: AppColors.primaryStrong,
+      color: AppColors.primary,
       padding: const EdgeInsets.fromLTRB(8, 6, 14, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +250,7 @@ class ProfileHeaderDetails extends StatelessWidget {
     );
 
     return Container(
-      color: AppColors.primaryStrong,
+      color: AppColors.primary,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,7 +445,7 @@ class LangDot extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          color: selected ? AppColors.primaryStrong : AppColors.white,
+          color: selected ? AppColors.primary : AppColors.white,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),

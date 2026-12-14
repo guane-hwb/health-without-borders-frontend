@@ -13,7 +13,6 @@ import '../../../core/network/api_error_codes.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/discard_changes_dialog.dart';
 import '../../../shared/widgets/form_widgets.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'shared_read_nfc_header.dart';
 import 'patient_allergy_banner.dart';
@@ -28,15 +27,17 @@ class _VaccineEntry {
   final TextEditingController nameCtrl;
   final TextEditingController cvxCtrl;
   int dose;
+  bool isOther = false;
 
   bool get isValid =>
-      nameCtrl.text.trim().isNotEmpty && cvxCtrl.text.trim().isNotEmpty;
+      nameCtrl.text.trim().isNotEmpty &&
+      (isOther || cvxCtrl.text.trim().isNotEmpty);
 
-  /// Whether anything was typed or chosen in this entry.
   bool get hasInput =>
       nameCtrl.text.trim().isNotEmpty ||
       cvxCtrl.text.trim().isNotEmpty ||
-      dose != 1;
+      dose != 1 ||
+      isOther;
 
   void dispose() {
     nameCtrl.dispose();
@@ -311,12 +312,6 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                   ),
                 ],
               ),
-              const Positioned(
-                left: 116,
-                right: 116,
-                bottom: 14,
-                child: ScreenBottomHandle(),
-              ),
             ],
           ),
         ),
@@ -561,12 +556,22 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                           color: AppColors.secondary,
                         ),
                       ),
-                      Text(
-                        '${p.patientInfo.dob} - $sexLabel',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
+                      Builder(
+                        builder: (_) {
+                          final dobDate = tryParsePatientDate(
+                            p.patientInfo.dob,
+                          );
+                          final ageLabel = dobDate != null
+                              ? s.formatAge(dobDate)
+                              : p.patientInfo.dob;
+                          return Text(
+                            '$ageLabel · $sexLabel',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -1102,9 +1107,12 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                   spacing: 8,
                   runSpacing: 8,
                   children: widget.commonVaccines.map((v) {
-                    final sel =
-                        entry.nameCtrl.text == v['name'] &&
-                        entry.cvxCtrl.text == v['code'];
+                    final isOtherChip = v['code']!.isEmpty;
+                    final sel = isOtherChip
+                        ? entry.isOther
+                        : (!entry.isOther &&
+                              entry.nameCtrl.text == v['name'] &&
+                              entry.cvxCtrl.text == v['code']);
                     return Semantics(
                       button: true,
                       selected: sel,
@@ -1113,7 +1121,8 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                       child: GestureDetector(
                         onTap: () {
                           setState(() {
-                            entry.nameCtrl.text = v['name']!;
+                            entry.isOther = isOtherChip;
+                            entry.nameCtrl.text = isOtherChip ? '' : v['name']!;
                             entry.cvxCtrl.text = v['code']!;
                           });
                           widget.onChanged();
@@ -1176,10 +1185,10 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
 
                 // ── CVX Code ──────────────────────────────────────────
                 LabeledTextField(
-                  label: s.cvxCode,
+                  label: entry.isOther ? s.cvxCodeOptional : s.cvxCode,
                   controller: entry.cvxCtrl,
                   hint: 'Ej: 03',
-                  requiredField: true,
+                  requiredField: !entry.isOther,
                   keyboardType: TextInputType.number,
                   onChanged: (_) {
                     setState(() {});

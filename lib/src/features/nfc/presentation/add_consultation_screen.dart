@@ -11,7 +11,6 @@ import '../../../core/network/api_error_codes.dart';
 import '../../../core/utils/clinical_time.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/discard_changes_dialog.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'shared_read_nfc_header.dart';
 import './profile/shared/voice_text_area.dart';
@@ -483,12 +482,6 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                         : _buildFormStep(),
                   ),
                 ],
-              ),
-              const Positioned(
-                left: 116,
-                right: 116,
-                bottom: 14,
-                child: ScreenBottomHandle(),
               ),
             ],
           ),
@@ -1309,6 +1302,11 @@ class _PatientBadge extends StatelessWidget {
         }[patient.patientInfo.biologicalSex] ??
         patient.patientInfo.biologicalSex;
 
+    final dobDate = tryParsePatientDate(patient.patientInfo.dob);
+    final ageLabel = dobDate != null
+        ? s.formatAge(dobDate)
+        : patient.patientInfo.dob;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -1333,7 +1331,7 @@ class _PatientBadge extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${patient.patientInfo.dob} · $sexLabel',
+                  '$ageLabel · $sexLabel',
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,

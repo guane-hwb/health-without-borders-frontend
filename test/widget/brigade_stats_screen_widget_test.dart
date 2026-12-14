@@ -456,7 +456,7 @@ void main() {
       );
 
       expect(
-        find.text('Tu rol no tiene acceso a las estadísticas.'),
+        find.text('Su rol no tiene acceso a las estadísticas.'),
         findsOneWidget,
       );
       expect(find.text('Reintentar'), findsNothing);

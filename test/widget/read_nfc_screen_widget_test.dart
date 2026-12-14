@@ -857,7 +857,7 @@ void main() {
 
     testWidgets(
       'Error NO-ApiException en submitGuardian: cae en el catch genérico '
-      'y muestra el toString() de la excepción',
+      'y muestra el mensaje genérico traducido (nunca el toString crudo)',
       (tester) async {
         fakeRepo.throw403ForGuardian = true;
         await tester.pumpWidget(
@@ -874,7 +874,11 @@ void main() {
 
         await _submitManualGuardian(tester, 'HWB-GUARDIAN-02');
 
-        expect(find.textContaining('Network unreachable'), findsOneWidget);
+        expect(
+          find.text('No se pudo consultar el paciente. Intente de nuevo.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Network unreachable'), findsNothing);
       },
     );
 

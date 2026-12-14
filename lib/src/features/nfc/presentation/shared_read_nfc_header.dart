@@ -26,7 +26,7 @@ class SharedReadNfcHeader extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.primaryStrong,
+        color: AppColors.primary,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),

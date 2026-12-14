@@ -21,7 +21,6 @@ import 'package:health_without_borders_frontend/src/features/auth/domain/user_se
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/patient_profile_screen.dart';
 import 'package:health_without_borders_frontend/src/features/sync/presentation/sync_queue_screen.dart';
-import 'package:health_without_borders_frontend/src/shared/widgets/screen_bottom_handle.dart';
 
 class MockLocalDatabase extends Mock implements LocalDatabase {}
 
@@ -1021,26 +1020,6 @@ void main() {
       await tester.pumpAndSettle();
 
       verifyNever(() => db.deleteRecord(any()));
-    });
-  });
-
-  group('SyncQueueScreen – ScreenBottomHandle', () {
-    testWidgets('ScreenBottomHandle siempre se renderiza', (tester) async {
-      when(
-        () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
-      ).thenAnswer((_) async => []);
-
-      await tester.pumpWidget(
-        buildTestApp(
-          child: const SyncQueueScreen(),
-          db: db,
-          syncEngine: syncEngine,
-          reachability: reachability,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ScreenBottomHandle), findsOneWidget);
     });
   });
 

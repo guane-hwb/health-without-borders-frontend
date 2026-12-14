@@ -288,7 +288,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.text('No se pudo leer el dispositivo. Inténtalo de nuevo.'),
+        find.text('No se pudo leer el dispositivo. Inténtelo de nuevo.'),
         findsNothing,
       );
     });
@@ -892,7 +892,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('No se pudo leer el dispositivo. Inténtalo de nuevo.'),
+          find.text('No se pudo leer el dispositivo. Inténtelo de nuevo.'),
           findsOneWidget,
         );
         NfcService.overrideReadDeviceUid = null;

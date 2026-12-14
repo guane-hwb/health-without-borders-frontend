@@ -1,10 +1,6 @@
 # User Guide
 
-<<<<<<< HEAD
-This guide is for the **healthcare staff** who use the Health Without Borders mobile app in the field — during medical brigades and at pilot sites. It explains, step by step, how to register patients, read and update their records with NFC/QR devices, and keep everything synchronized.
-=======
 This guide is for the **healthcare staff** who use the Health Without Borders mobile app in the field — during medical brigades and at pilot sites. It explains, step by step, how to register patients, read and update their records with the patient's and the guardian's NFC devices, and keep everything synchronized.
->>>>>>> develop
 
 No technical knowledge is required. If you are looking for API, architecture, or deployment documentation, see the **Development** and **Infrastructure and Security** sections instead.
 

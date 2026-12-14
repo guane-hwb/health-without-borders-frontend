@@ -7549,7 +7549,7 @@ void main() {
 
       expect(
         es.unlockSubtitle,
-        'Ingresa tu contraseña para reanudar la sesión.',
+        'Ingrese su contraseña para reanudar la sesión.',
       );
       expect(en.unlockSubtitle, 'Enter your password to resume session.');
     });

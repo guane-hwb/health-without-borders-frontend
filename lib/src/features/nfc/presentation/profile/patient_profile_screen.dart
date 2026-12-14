@@ -14,7 +14,6 @@ import '../../../../core/storage/local_database.dart';
 import '../../../../core/sync/sync_engine.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../design/tokens/app_colors.dart';
-import '../../../../shared/widgets/screen_bottom_handle.dart';
 import '../../../auth/domain/user_session.dart';
 import '../../domain/patient_record.dart';
 import '../add_consultation_screen.dart';
@@ -441,8 +440,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
       // Nothing was saved, so leaving must warn as after a failed save.
       setState(() => _lastSaveFailed = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sesión no activa. Vuelve a iniciar sesión.'),
+        SnackBar(
+          content: Text(AppStrings.of(context).sessionInactiveRelogin),
           backgroundColor: Colors.red,
         ),
       );
@@ -748,7 +747,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
                 SliverAppBar(
                   pinned: true,
                   automaticallyImplyLeading: false,
-                  backgroundColor: AppColors.primaryStrong,
+                  backgroundColor: AppColors.primary,
                   elevation: 0,
                   toolbarHeight: appBarHeight,
                   titleSpacing: 4,
@@ -778,7 +777,10 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
                       ProfileTabsBar(controller: _tabController, draft: _draft),
                       if (widget.emergency) const EmergencyBanner(),
                       if (!_hasInternet || widget.offline)
-                        OfflineBanner(isDynamicDisconnect: !_hasInternet),
+                        OfflineBanner(
+                          isDynamicDisconnect: !_hasInternet,
+                          readOnly: widget.readOnly,
+                        ),
                       if (!widget.readOnly &&
                           (_chipStatus?.anyDirty ?? false) &&
                           _conflictEffect != SyncResultEffect.conflictsKept)
@@ -850,12 +852,6 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
                   ),
                 ],
               ),
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),

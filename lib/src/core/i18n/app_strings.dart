@@ -213,6 +213,9 @@ class AppStrings {
   String get scanGuardianWristband => _get('scanGuardianWristband');
   String get continueToRead => _get('continueToRead');
   String get readyToScan => _get('readyToScan');
+  String get emergencyAccessTitle => _get('emergencyAccessTitle');
+  String get emergencyAccessDialogBody => _get('emergencyAccessDialogBody');
+  String get emergencyAccessSummaryHint => _get('emergencyAccessSummaryHint');
 
   // ── Patient detail ──────────────────────────────────────────────────────
   String get patient => _get('patient');
@@ -342,6 +345,7 @@ class AppStrings {
   String get vaccine => _get('vaccine');
   String get vaccineName => _get('vaccineName');
   String get cvxCode => _get('cvxCode');
+  String get cvxCodeOptional => _get('cvxCodeOptional');
   String get dose => _get('dose');
   String get date => _get('date');
   String get administeredBy => _get('administeredBy');
@@ -472,6 +476,20 @@ class AppStrings {
   String get exit => _get('exit');
   String get tabSummary => _get('tabSummary');
   String get yearsOldSuffix => _get('yearsOldSuffix');
+  String get monthOldSingle => _get('monthOldSingle');
+  String get monthsOldSuffix => _get('monthsOldSuffix');
+  String formatAge(DateTime dob, {DateTime? now}) {
+    final ref = now ?? DateTime.now();
+    int months = (ref.year - dob.year) * 12 + (ref.month - dob.month);
+    if (ref.day < dob.day) months--;
+    if (months < 0) months = 0;
+    if (months < 24) {
+      return '$months ${months == 1 ? monthOldSingle : monthsOldSuffix}';
+    }
+    final years = months ~/ 12;
+    return '$years $yearsOldSuffix';
+  }
+
   String get noAllergiesRegistered => _get('noAllergiesRegistered');
   String get addAllergyBtn => _get('addAllergyBtn');
 
@@ -733,6 +751,35 @@ class AppStrings {
   String get unlockLockedOut => _get('unlockLockedOut');
   String get switchUser => _get('switchUser');
 
+  // ── Access / Session / Home warnings ────────────────────────────────────
+  String get accessRestrictedTitle => _get('accessRestrictedTitle');
+  String get accessRestrictedMessage => _get('accessRestrictedMessage');
+  String get sessionInactiveRelogin => _get('sessionInactiveRelogin');
+  String get offlineSearchRequired => _get('offlineSearchRequired');
+  String get unsupportedRoleTitle => _get('unsupportedRoleTitle');
+  String get unsupportedRoleBody => _get('unsupportedRoleBody');
+  String get roleUnknown => _get('roleUnknown');
+  String get changePassword => _get('changePassword');
+  String logoutPendingWebWarning(int n) =>
+      _get('logoutPendingWebWarning').replaceAll('{n}', '$n');
+  String logoutPendingMobileWarning(int n) =>
+      _get('logoutPendingMobileWarning').replaceAll('{n}', '$n');
+  String syncNoticeCount(int n) =>
+      _get(n == 1 ? 'syncNoticeOne' : 'syncNoticeMany').replaceAll('{n}', '$n');
+  String webUnsentChangesWarning(int n) =>
+      _get('webUnsentChangesWarning').replaceAll('{n}', '$n');
+  String get patientDeviceNotRead => _get('patientDeviceNotRead');
+  String get offlineReadOnlyBanner => _get('offlineReadOnlyBanner');
+  String get requiresConnection => _get('requiresConnection');
+
+  String get dictationStartLabel => _get('dictationStartLabel');
+  String get dictationStopLabel => _get('dictationStopLabel');
+  String get dictationListeningHint => _get('dictationListeningHint');
+  String get dictationUnavailableHint => _get('dictationUnavailableHint');
+  String get dictationOfflineLanguageHint =>
+      _get('dictationOfflineLanguageHint');
+  String get dictationNetworkNoticeTitle => _get('dictationNetworkNoticeTitle');
+  String get dictationNetworkNoticeBody => _get('dictationNetworkNoticeBody');
   // ══════════════════════════════════════════════════════════════════════════
   // TRANSLATIONS
   // ══════════════════════════════════════════════════════════════════════════
@@ -743,13 +790,13 @@ class AppStrings {
     'appSubtitle': 'Historia clínica interoperable\npara población migrante',
     'signIn': 'Iniciar sesión',
     'welcome': 'Bienvenido',
-    'welcomeSub': 'Accede con tu cuenta institucional',
+    'welcomeSub': 'Acceda con su cuenta institucional',
     'email': 'Correo electrónico',
-    'emailHint': 'Ingresa tu correo',
-    'emailRequired': 'Ingresa tu correo electrónico',
+    'emailHint': 'Ingrese su correo',
+    'emailRequired': 'Ingrese su correo electrónico',
     'emailInvalid': 'Correo electrónico no válido',
     'password': 'Contraseña',
-    'passwordRequired': 'Ingresa tu contraseña',
+    'passwordRequired': 'Ingrese su contraseña',
     'passwordTooShort': 'La contraseña debe tener al menos 6 caracteres',
     'login': 'Iniciar sesión',
     'loginFailed': 'No se pudo iniciar sesión. Intente de nuevo.',
@@ -758,10 +805,10 @@ class AppStrings {
         'La red Wi-Fi pide aceptar sus condiciones en el navegador. Ábralo, acéptelas y vuelva a intentar.',
     'loginServerUnavailable':
         'El servidor no responde. Intente de nuevo en unos minutos.',
-    'enterEmailPassword': 'Ingresa correo y contraseña.',
+    'enterEmailPassword': 'Ingrese correo y contraseña.',
     'forgotPassword': '¿Olvidó su contraseña?',
     'forgotPasswordMessage':
-        'Contacta al administrador del sistema para restablecer tu contraseña.',
+        'Contacte al administrador del sistema para restablecer su contraseña.',
     'ok': 'Entendido',
     'noAccount': '¿No tiene cuenta?',
     'contactAdmin': 'Contacte a su administrador',
@@ -797,7 +844,7 @@ class AppStrings {
     'error': 'Error',
     'success': 'Éxito',
     'noData': 'Sin datos',
-    'searchError': 'No se pudo completar la búsqueda. Inténtalo de nuevo.',
+    'searchError': 'No se pudo completar la búsqueda. Inténtelo de nuevo.',
 
     // Register NFC
     'registerTitle': 'Registrar NFC',
@@ -876,6 +923,11 @@ class AppStrings {
     'scanGuardianWristband': 'Escanear el dispositivo NFC del cuidador',
     'continueToRead': 'Continuar a Leer NFC',
     'readyToScan': 'Listo para escanear',
+    'emergencyAccessTitle': 'Acceso de emergencia',
+    'emergencyAccessDialogBody':
+        'Va a ver datos de un menor sin la autorización del cuidador. Este acceso queda registrado. ¿Continuar?',
+    'emergencyAccessSummaryHint':
+        'Muestra los datos de triaje del chip (identificación, documento, alergias, tipo de sangre y condiciones crónicas). Queda registrado.',
 
     // Patient detail
     'patient': 'Paciente',
@@ -938,7 +990,7 @@ class AppStrings {
     'providerName': 'Nombre del prestador',
     'repsCode': 'Código REPS',
     'encounter': 'Encuentro',
-    'dateTime': 'Fecha y hora (ISO 8601)',
+    'dateTime': 'Fecha y hora',
     'diagnosisType': 'Tipo de diagnóstico',
     'careModality': 'Modalidad de atención',
     'dischargeDisposition': 'Condición al egreso',
@@ -1019,6 +1071,7 @@ class AppStrings {
     'vaccine': 'Vacuna',
     'vaccineName': 'Nombre de la vacuna',
     'cvxCode': 'Código CVX',
+    'cvxCodeOptional': 'Código CVX (opcional)',
     'dose': 'Dosis',
     'date': 'Fecha',
     'administeredBy': 'Administrada por',
@@ -1042,7 +1095,7 @@ class AppStrings {
     'goodEvening': 'Buenas noches',
     'logout': 'Cerrar sesión',
     'logoutTitle': 'Cerrar sesión',
-    'logoutConfirm': '¿Seguro que deseas cerrar la sesión, {name}?',
+    'logoutConfirm': '¿Seguro que desea cerrar la sesión, {name}?',
     'roleDoctor': 'Médico',
     'roleNurse': 'Enfermero/a',
     'roleOrgAdmin': 'Administrador',
@@ -1157,6 +1210,8 @@ class AppStrings {
     'exit': 'Salir',
     'tabSummary': 'Resumen',
     'yearsOldSuffix': 'años',
+    'monthOldSingle': 'mes',
+    'monthsOldSuffix': 'meses',
     'noAllergiesRegistered': 'Sin alergias registradas.',
     'addAllergyBtn': 'Agregar alergia',
     'allergyCategoryLabel': 'Categoría',
@@ -1198,7 +1253,7 @@ class AppStrings {
     'guardianNfcDevice': 'Dispositivo NFC del cuidador',
     'guardianNfcUidHint': 'UID del dispositivo NFC',
     'guardianNfcUnavailable': 'NFC no disponible. Ingrese el UID manualmente.',
-    'guardianNfcError': 'No se pudo leer el dispositivo. Inténtalo de nuevo.',
+    'guardianNfcError': 'No se pudo leer el dispositivo. Inténtelo de nuevo.',
     'relParents': 'Padres',
     'relSiblings': 'Hermanos',
     'relUncles': 'Tíos',
@@ -1331,7 +1386,7 @@ class AppStrings {
     'filterAll': 'Todos',
     'filterDoctors': 'Doctores',
     'filterNurse': 'Enfermería',
-    'filterCoord': 'Coord',
+    'filterCoord': 'Administrador',
     'noUsersInFilter': 'No hay usuarios en este filtro.',
     'createUserTitle': 'Crear usuario',
     'userStatusActive': 'Activo',
@@ -1342,7 +1397,7 @@ class AppStrings {
     'userFormEmailLabel': 'Correo electrónico *',
     'userFormPasswordLabel': 'Contraseña temporal *',
     'userFormRoleLabel': 'Rol *',
-    'userFormRequiredFieldsError': 'Completa todos los campos requeridos.',
+    'userFormRequiredFieldsError': 'Complete todos los campos requeridos.',
     'userFormCreatingStatus': 'Creando...',
     'userFormCreateButton': 'Crear usuario',
     'deletUser': 'Eliminar usuario',
@@ -1370,8 +1425,8 @@ class AppStrings {
     'statsTotalEncounters': 'Consultas Médicas',
     'statsEmpty': 'Aún no hay datos para este período.',
     'statsOfflineHint':
-        'Las estadísticas requieren conexión. Revisa tu red e inténtalo de nuevo.',
-    'statsForbidden': 'Tu rol no tiene acceso a las estadísticas.',
+        'Las estadísticas requieren conexión. Revise su red e inténtelo de nuevo.',
+    'statsForbidden': 'Su rol no tiene acceso a las estadísticas.',
     'statsRangeAll': 'Todo',
     'statsRangeThisMonth': 'Este mes',
     'statsRangeLast30': 'Últimos 30 días',
@@ -1388,7 +1443,7 @@ class AppStrings {
     'orgsFieldAdminEmailLabel': 'Correo del administrador *',
     'orgsFieldAdminPassLabel': 'Contraseña provisional *',
     'orgsSummarySubtitle':
-        'Confirma los datos antes de proceder a la creación.',
+        'Confirme los datos antes de proceder a la creación.',
     'orgsLabelOrganization': 'Organización',
     'orgsLabelOfficialEmail': 'Email Oficial',
     'orgsLabelAdministrator': 'Administrador',
@@ -1411,15 +1466,51 @@ class AppStrings {
         'Se requiere conexión a internet para el primer inicio de sesión.',
 
     'unlockTitle': 'Sesión bloqueada',
-    'unlockSubtitle': 'Ingresa tu contraseña para reanudar la sesión.',
+    'unlockSubtitle': 'Ingrese su contraseña para reanudar la sesión.',
     'unlockPasswordHint': 'Contraseña de la cuenta',
     'unlockButton': 'Desbloquear',
     'unlockIncorrectPassword': 'Contraseña incorrecta.',
     'unlockAttemptsRemaining':
-        'Contraseña incorrecta. Te quedan {n} intento(s).',
+        'Contraseña incorrecta. Le quedan {n} intento(s).',
     'unlockLockedOut':
         'Demasiados intentos fallidos. La sesión ha sido cerrada por seguridad.',
     'switchUser': 'Cambiar de usuario',
+
+    // Access / Session / Home warnings
+    'accessRestrictedTitle': 'Acceso Restringido',
+    'accessRestrictedMessage':
+        'No tiene permisos suficientes para acceder a esta sección.',
+    'sessionInactiveRelogin': 'Sesión no activa. Vuelva a iniciar sesión.',
+    'offlineSearchRequired':
+        'Sin conexión a Internet. Por favor, conéctese a una red para realizar búsquedas.',
+    'unsupportedRoleTitle': 'Rol no soportado en esta versión',
+    'unsupportedRoleBody':
+        'Por favor, comuníquese con el administrador para verificar sus permisos o actualice la app.',
+    'roleUnknown': 'Desconocido',
+    'changePassword': 'Cambiar contraseña',
+    'logoutPendingWebWarning':
+        'Atención: {n} registro(s) no se pudieron sincronizar. Al cerrar sesión se ELIMINARÁN de este navegador y no se podrán recuperar.',
+    'logoutPendingMobileWarning':
+        'Atención: Hay {n} registro(s) pendiente(s) por sincronizar en este dispositivo.',
+    'syncNoticeOne': '1 aviso',
+    'syncNoticeMany': '{n} avisos',
+    'webUnsentChangesWarning':
+        'Hay {n} cambio(s) sin enviar: no cierre esta pestaña hasta sincronizar.',
+    'patientDeviceNotRead':
+        'No se ha leído el dispositivo del paciente. Vuelva al paso 1.',
+    'offlineReadOnlyBanner': 'Vista sin conexión · solo lectura',
+    'requiresConnection': 'Requiere conexión',
+
+    'dictationStartLabel': 'Dictar por voz',
+    'dictationStopLabel': 'Detener dictado',
+    'dictationListeningHint': 'Escuchando... toque el micrófono para detener',
+    'dictationUnavailableHint':
+        'Micrófono no disponible. Verifique los permisos o descargue el idioma Español en Ajustes → Sistema → Idiomas → Reconocimiento de voz sin conexión.',
+    'dictationOfflineLanguageHint':
+        'Para dictar sin conexión, descargue el idioma Español en Ajustes → Sistema → Idiomas → Reconocimiento de voz sin conexión.',
+    'dictationNetworkNoticeTitle': 'Aviso sobre dictado por voz',
+    'dictationNetworkNoticeBody':
+        'En este equipo, el dictado usa internet para convertir su voz en texto. Para proteger la privacidad del paciente, dicte solo los síntomas o notas clínicas y evite mencionar nombres, documentos o teléfonos.',
   };
 
   static const Map<String, String> _en = {
@@ -1561,6 +1652,11 @@ class AppStrings {
     'scanGuardianWristband': 'Scan guardian device',
     'continueToRead': 'Continue to Read NFC',
     'readyToScan': 'Ready to scan',
+    'emergencyAccessTitle': 'Emergency access',
+    'emergencyAccessDialogBody':
+        'You are about to view a minor\'s data without the guardian\'s authorisation. This access is logged. Continue?',
+    'emergencyAccessSummaryHint':
+        'Shows the chip triage data (identification, ID document, allergies, blood type and chronic conditions). It is logged.',
 
     // Patient detail
     'patient': 'Patient',
@@ -1623,7 +1719,7 @@ class AppStrings {
     'providerName': 'Provider name',
     'repsCode': 'REPS Code',
     'encounter': 'Encounter',
-    'dateTime': 'Date & Time (ISO 8601)',
+    'dateTime': 'Date & time',
     'diagnosisType': 'Diagnosis type',
     'careModality': 'Care modality',
     'dischargeDisposition': 'Discharge disposition',
@@ -1701,6 +1797,7 @@ class AppStrings {
     'vaccine': 'Vaccine',
     'vaccineName': 'Vaccine name',
     'cvxCode': 'CVX Code',
+    'cvxCodeOptional': 'CVX Code (optional)',
     'dose': 'Dose',
     'date': 'Date',
     'administeredBy': 'Administered by',
@@ -1840,6 +1937,8 @@ class AppStrings {
     'exit': 'Exit',
     'tabSummary': 'Summary',
     'yearsOldSuffix': 'yrs',
+    'monthOldSingle': 'mo',
+    'monthsOldSuffix': 'mos',
     'noAllergiesRegistered': 'No allergies registered.',
     'addAllergyBtn': 'Add allergy',
 
@@ -2017,7 +2116,7 @@ class AppStrings {
     'filterAll': 'All',
     'filterDoctors': 'Doctors',
     'filterNurse': 'Nursing',
-    'filterCoord': 'Coord',
+    'filterCoord': 'Administrator',
     'noUsersInFilter': 'No users found in this filter.',
     'createUserTitle': 'Create user',
     'userStatusActive': 'Active',
@@ -2104,5 +2203,41 @@ class AppStrings {
     'unlockAttemptsRemaining': 'Incorrect password. {n} attempt(s) remaining.',
     'unlockLockedOut': 'Too many failed attempts. Session closed for security.',
     'switchUser': 'Switch user',
+
+    // Access / Session / Home warnings
+    'accessRestrictedTitle': 'Restricted Access',
+    'accessRestrictedMessage':
+        'You do not have sufficient permissions to access this section.',
+    'sessionInactiveRelogin': 'Session is not active. Please sign in again.',
+    'offlineSearchRequired':
+        'No Internet connection. Please connect to a network to perform searches.',
+    'unsupportedRoleTitle': 'Unsupported role in this version',
+    'unsupportedRoleBody':
+        'Please contact an administrator to verify your permissions or update the app.',
+    'roleUnknown': 'Unknown',
+    'changePassword': 'Change password',
+    'logoutPendingWebWarning':
+        'Warning: {n} record(s) could not be synced. Signing out will DELETE them from this browser and they cannot be recovered.',
+    'logoutPendingMobileWarning':
+        'Warning: There are {n} pending record(s) on this device.',
+    'syncNoticeOne': '1 notice',
+    'syncNoticeMany': '{n} notices',
+    'webUnsentChangesWarning':
+        'There are {n} unsent change(s): do not close this tab until synced.',
+    'patientDeviceNotRead':
+        'Patient device has not been read. Go back to step 1.',
+    'offlineReadOnlyBanner': 'Offline view · read-only',
+    'requiresConnection': 'Requires connection',
+
+    'dictationStartLabel': 'Voice dictation',
+    'dictationStopLabel': 'Stop dictation',
+    'dictationListeningHint': 'Listening... tap microphone to stop',
+    'dictationUnavailableHint':
+        'Microphone not available. Check permissions or download the offline voice pack in Settings → System → Languages → Offline speech recognition.',
+    'dictationOfflineLanguageHint':
+        'For offline dictation, download the Spanish/English voice pack in Settings → System → Languages → Offline speech recognition.',
+    'dictationNetworkNoticeTitle': 'Voice dictation notice',
+    'dictationNetworkNoticeBody':
+        'On this device, dictation uses the internet to turn your voice into text. To protect patient privacy, dictate only symptoms or clinical notes and avoid mentioning names, ID numbers, or phone numbers.',
   };
 }

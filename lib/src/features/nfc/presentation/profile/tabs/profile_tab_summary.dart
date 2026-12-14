@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../design/tokens/app_colors.dart';
 import '../../../../../core/i18n/app_strings.dart';
+import '../../../../../shared/widgets/adaptive_layout.dart';
 import '../../../domain/muac.dart';
 import '../../../domain/patient_record.dart';
 import '../patient_profile_helpers.dart' as helpers;
@@ -163,383 +164,414 @@ class ProfileTabSummary extends StatelessWidget {
       }
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 60),
-      children: [
-        _ClickableSection(
-          icon: Icons.warning_amber_rounded,
-          iconColor: AppColors.error,
-          title: s.allergiesSheetTitle.toUpperCase(),
-          badge: draft.allergies.length,
-          hasChanges: _allergiesChanged,
-          onTap: (canEdit || draft.allergies.isNotEmpty) ? openAllergies : null,
-          showArrow: canEdit,
-          child: draft.allergies.isEmpty
-              ? Row(
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        s.noAllergiesRegistered,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final a in draft.allergies.take(3))
-                      _AllergySummaryRow(
-                        allergen: a.allergen,
-                        categoryLabel: _catLabel(context, a.category),
-                        reaction: a.reaction,
-                      ),
-                    if (hasMoreAllergies)
-                      _ViewAllFooter(
-                        extraCount: draft.allergies.length - 3,
-                        onTap: openAllergies,
-                      ),
-                  ],
-                ),
-        ),
-
-        const SizedBox(height: 14),
-
-        _ClickableSection(
-          icon: Icons.history_edu_outlined,
-          title: s.backgroundSheetTitle.toUpperCase(),
-          hasChanges: _backgroundChanged,
-          onTap: (canEdit || hasBackgroundData) ? openBackground : null,
-          showArrow: canEdit,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BackgroundListRow(
-                label: s.chronic,
-                items: bg == null
-                    ? const []
-                    : bg.chronicConditions
-                          .map((c) => c.chronicDescription.trim())
-                          .where((t) => t.isNotEmpty)
-                          .toList(),
-              ),
-              _MiniRow(
-                label: s.personalTitle,
-                value: (bg?.personalHistory?.trim().isNotEmpty ?? false)
-                    ? bg!.personalHistory!.trim()
-                    : '—',
-                maxLines: 3,
-              ),
-              _BackgroundMedicationsRow(
-                label: s.medications,
-                medications: bg?.medications ?? const [],
-              ),
-              _BackgroundListRow(
-                label: s.family,
-                items: bg == null
-                    ? const []
-                    : bg.familyHistory
-                          .map((f) => f.conditionDescription.trim())
-                          .where((t) => t.isNotEmpty)
-                          .toList(),
-              ),
-              if (hasMoreBackground || (!canEdit && hasBackgroundData))
-                _ViewAllFooter(extraCount: 0, onTap: openBackground),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        ProfileSectionHeader(
-          icon: Icons.monitor_heart_outlined,
-          title: s.editMeasurements.toUpperCase(),
-          actionLabel: canEdit ? s.editUpdate.split('/')[0].trim() : null,
-          onAction: canEdit ? onEditVitalSigns : null,
-          key: const ValueKey('measurements_header'),
-        ),
-        const SizedBox(height: 8),
-        ProfileCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final leftColumn = <Widget>[
+      _ClickableSection(
+        icon: Icons.warning_amber_rounded,
+        iconColor: AppColors.error,
+        title: s.allergiesSheetTitle.toUpperCase(),
+        badge: draft.allergies.length,
+        hasChanges: _allergiesChanged,
+        onTap: (canEdit || draft.allergies.isNotEmpty) ? openAllergies : null,
+        showArrow: canEdit,
+        child: draft.allergies.isEmpty
+            ? Row(
                 children: [
-                  _VitalCell(
-                    icon: Icons.scale_outlined,
-                    label: s.weightKg.split(' ')[0],
-                    value: p.weight != null
-                        ? '${p.weight!.toStringAsFixed(1)} kg'
-                        : '—',
-                    changed: _weightChanged,
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: AppColors.textSecondary,
                   ),
-                  _VitalDivider(),
-                  _VitalCell(
-                    icon: Icons.straighten,
-                    label: s.heightCm.split(' ')[0],
-                    value: p.height != null
-                        ? '${p.height!.toStringAsFixed(0)} cm'
-                        : '—',
-                    changed: _heightChanged,
-                  ),
-                  _VitalDivider(),
-                  _VitalCell(
-                    icon: Icons.bloodtype_outlined,
-                    label: s.bloodType.toUpperCase(),
-                    value: p.bloodType ?? '—',
-                    changed: _bloodTypeChanged,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      s.noAllergiesRegistered,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final a in draft.allergies.take(3))
+                    _AllergySummaryRow(
+                      allergen: a.allergen,
+                      categoryLabel: _catLabel(context, a.category),
+                      reaction: a.reaction,
+                    ),
+                  if (hasMoreAllergies)
+                    _ViewAllFooter(
+                      extraCount: draft.allergies.length - 3,
+                      onTap: openAllergies,
+                    ),
+                ],
               ),
-              if (p.muac != null || muacAppliesNow) ...[
-                const Divider(height: 20, color: AppColors.divider),
-                _MuacRow(
-                  muac: p.muac,
-                  applies: muacAppliesNow,
-                  changed: _muacChanged,
+      ),
+      const SizedBox(height: 14),
+      _ClickableSection(
+        icon: Icons.history_edu_outlined,
+        title: s.backgroundSheetTitle.toUpperCase(),
+        hasChanges: _backgroundChanged,
+        onTap: (canEdit || hasBackgroundData) ? openBackground : null,
+        showArrow: canEdit,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _BackgroundListRow(
+              label: s.chronic,
+              items: bg == null
+                  ? const []
+                  : bg.chronicConditions
+                        .map((c) => c.chronicDescription.trim())
+                        .where((t) => t.isNotEmpty)
+                        .toList(),
+            ),
+            _MiniRow(
+              label: s.personalTitle,
+              value: (bg?.personalHistory?.trim().isNotEmpty ?? false)
+                  ? bg!.personalHistory!.trim()
+                  : '—',
+              maxLines: 3,
+            ),
+            _BackgroundMedicationsRow(
+              label: s.medications,
+              medications: bg?.medications ?? const [],
+            ),
+            _BackgroundListRow(
+              label: s.family,
+              items: bg == null
+                  ? const []
+                  : bg.familyHistory
+                        .map((f) => f.conditionDescription.trim())
+                        .where((t) => t.isNotEmpty)
+                        .toList(),
+            ),
+            if (hasMoreBackground || (!canEdit && hasBackgroundData))
+              _ViewAllFooter(extraCount: 0, onTap: openBackground),
+          ],
+        ),
+      ),
+    ];
+
+    final rightColumn = <Widget>[
+      ProfileSectionHeader(
+        icon: Icons.monitor_heart_outlined,
+        title: s.editMeasurements.toUpperCase(),
+        actionLabel: canEdit ? s.editUpdate.split('/')[0].trim() : null,
+        onAction: canEdit ? onEditVitalSigns : null,
+        key: const ValueKey('measurements_header'),
+      ),
+      const SizedBox(height: 8),
+      ProfileCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _VitalCell(
+                  icon: Icons.scale_outlined,
+                  label: s.weightKg.split(' ')[0],
+                  value: p.weight != null
+                      ? '${p.weight!.toStringAsFixed(1)} kg'
+                      : '—',
+                  changed: _weightChanged,
+                ),
+                _VitalDivider(),
+                _VitalCell(
+                  icon: Icons.straighten,
+                  label: s.heightCm.split(' ')[0],
+                  value: p.height != null
+                      ? '${p.height!.toStringAsFixed(0)} cm'
+                      : '—',
+                  changed: _heightChanged,
+                ),
+                _VitalDivider(),
+                _VitalCell(
+                  icon: Icons.bloodtype_outlined,
+                  label: s.bloodType.toUpperCase(),
+                  value: p.bloodType ?? '—',
+                  changed: _bloodTypeChanged,
                 ),
               ],
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 18),
-
-        ProfileSectionHeader(
-          icon: Icons.person_outline,
-          title: s.identification.toUpperCase(),
-        ),
-        const SizedBox(height: 8),
-        ProfileCard(
-          child: Column(
-            children: [
-              _IdRow(
-                left: _IdCell(
-                  label: s.documentTypeLabel,
-                  value: _docTypeLabel(context, p.identification.documentType),
-                ),
-                right: _IdCell(
-                  label: s.documentNumberLabel.split(' ')[0],
-                  value: p.identification.documentNumber.isEmpty
-                      ? '—'
-                      : p.identification.documentNumber,
-                ),
-              ),
-              const SizedBox(height: 14),
-              _IdRow(
-                left: _IdCell(
-                  label: s.dobLabel,
-                  value: _formatDob(p.dob, isEs),
-                ),
-                right: _IdCell(
-                  label: isEs ? 'SEXO BIOLÓGICO' : 'BIOLOGICAL SEX',
-                  value: _sexLabel(context, p.biologicalSex),
-                ),
-              ),
-              const SizedBox(height: 14),
-              _IdRow(
-                left: _IdCell(
-                  label: s.nationality.toUpperCase(),
-                  value: p.nationalityName ?? p.nationalityCode,
-                ),
-                right: const SizedBox.shrink(),
+            ),
+            if (p.muac != null || muacAppliesNow) ...[
+              const Divider(height: 20, color: AppColors.divider),
+              _MuacRow(
+                muac: p.muac,
+                applies: muacAppliesNow,
+                changed: _muacChanged,
               ),
             ],
-          ),
+          ],
         ),
-
-        const SizedBox(height: 18),
-
-        ProfileSectionHeader(
-          icon: Icons.location_on_outlined,
-          title: s.address.toUpperCase(),
-          actionLabel: canEdit ? s.editUpdate.split('/')[0].trim() : null,
-          onAction: canEdit ? onEditAddress : null,
+      ),
+      const SizedBox(height: 18),
+      ProfileSectionHeader(
+        icon: Icons.person_outline,
+        title: s.identification.toUpperCase(),
+      ),
+      const SizedBox(height: 8),
+      ProfileCard(
+        child: Column(
+          children: [
+            _IdRow(
+              left: _IdCell(
+                label: s.documentTypeLabel,
+                value: _docTypeLabel(context, p.identification.documentType),
+              ),
+              right: _IdCell(
+                label: s.documentNumberLabel.split(' ')[0],
+                value: p.identification.documentNumber.isEmpty
+                    ? '—'
+                    : p.identification.documentNumber,
+              ),
+            ),
+            const SizedBox(height: 14),
+            _IdRow(
+              left: _IdCell(label: s.dobLabel, value: _formatDob(p.dob, isEs)),
+              right: _IdCell(
+                label: isEs ? 'SEXO BIOLÓGICO' : 'BIOLOGICAL SEX',
+                value: _sexLabel(context, p.biologicalSex),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _IdRow(
+              left: _IdCell(
+                label: s.nationality.toUpperCase(),
+                value: p.nationalityName ?? p.nationalityCode,
+              ),
+              right: const SizedBox.shrink(),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        ProfileCard(
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  if (_addressChanged) _OrangeDot(),
-                  Expanded(
-                    child: _IdRow(
-                      left: _IdCell(
-                        label: s.street.toUpperCase(),
-                        value: p.address.street?.isNotEmpty == true
-                            ? p.address.street!
-                            : '—',
-                      ),
-                      right: _IdCell(
-                        label: s.zone.toUpperCase(),
-                        value: p.address.zone == '02'
-                            ? s.zoneRural
-                            : s.zoneUrban,
-                      ),
+      ),
+      const SizedBox(height: 18),
+      ProfileSectionHeader(
+        icon: Icons.location_on_outlined,
+        title: s.address.toUpperCase(),
+        actionLabel: canEdit ? s.editUpdate.split('/')[0].trim() : null,
+        onAction: canEdit ? onEditAddress : null,
+      ),
+      const SizedBox(height: 8),
+      ProfileCard(
+        child: Column(
+          children: [
+            Row(
+              children: [
+                if (_addressChanged) _OrangeDot(),
+                Expanded(
+                  child: _IdRow(
+                    left: _IdCell(
+                      label: s.street.toUpperCase(),
+                      value: p.address.street?.isNotEmpty == true
+                          ? p.address.street!
+                          : '—',
+                    ),
+                    right: _IdCell(
+                      label: s.zone.toUpperCase(),
+                      value: p.address.zone == '02' ? s.zoneRural : s.zoneUrban,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _IdRow(
-                left: _IdCell(
-                  label: s.municipality.toUpperCase(),
-                  value: p.address.city.isNotEmpty ? p.address.city : '—',
                 ),
-                right: _IdCell(
-                  label: s.department.toUpperCase(),
-                  value: p.address.state.isNotEmpty ? p.address.state : '—',
-                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            _IdRow(
+              left: _IdCell(
+                label: s.municipality.toUpperCase(),
+                value: p.address.city.isNotEmpty ? p.address.city : '—',
               ),
-            ],
+              right: _IdCell(
+                label: s.department.toUpperCase(),
+                value: p.address.state.isNotEmpty ? p.address.state : '—',
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (onReassignDevice != null) ...[
+        const SizedBox(height: 18),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: onReassignDevice,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: const Icon(Icons.published_with_changes, size: 20),
+            label: Text(
+              isEs ? 'Reasignar dispositivo' : 'Reassign device',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
-
-        if (onReassignDevice != null) ...[
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onReassignDevice,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+      ],
+      const SizedBox(height: 18),
+      if (draft.guardianInfo.name.isNotEmpty ||
+          (draft.guardian2Info != null &&
+              draft.guardian2Info!.name.isNotEmpty)) ...[
+        ProfileSectionHeader(
+          icon: Icons.family_restroom,
+          title: isEs ? 'CUIDADORES' : 'GUARDIANS',
+          actionLabel: null,
+          onAction: null,
+        ),
+        const SizedBox(height: 8),
+        if (draft.guardianInfo.name.isNotEmpty) ...[
+          ProfileCard(
+            child: Stack(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_guardianChanged) _OrangeDot(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEs ? 'Cuidador Principal' : 'Primary Guardian',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _GuardianContent(guardian: draft.guardianInfo),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              icon: const Icon(Icons.published_with_changes, size: 20),
-              label: Text(
-                isEs ? 'Reasignar dispositivo' : 'Reassign device',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+                if (canEdit)
+                  Positioned(
+                    top: -6,
+                    right: -6,
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      onPressed: () => onEditGuardian(1),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
-
-        const SizedBox(height: 18),
-
-        if (draft.guardianInfo.name.isNotEmpty ||
-            (draft.guardian2Info != null &&
-                draft.guardian2Info!.name.isNotEmpty)) ...[
-          ProfileSectionHeader(
-            icon: Icons.family_restroom,
-            title: isEs ? 'CUIDADORES' : 'GUARDIANS',
-            actionLabel: null,
-            onAction: null,
+        if (draft.guardian2Info != null &&
+            draft.guardian2Info!.name.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ProfileCard(
+            child: Stack(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_guardianChanged) _OrangeDot(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEs ? 'Cuidador Secundario' : 'Secondary Guardian',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _GuardianContent(guardian: draft.guardian2Info!),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (canEdit)
+                  Positioned(
+                    top: -6,
+                    right: -6,
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                      onPressed: () => onEditGuardian(2),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-
-          if (draft.guardianInfo.name.isNotEmpty) ...[
-            ProfileCard(
-              child: Stack(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_guardianChanged) _OrangeDot(),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isEs ? 'Cuidador Principal' : 'Primary Guardian',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _GuardianContent(guardian: draft.guardianInfo),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (canEdit)
-                    Positioned(
-                      top: -6,
-                      right: -6,
-                      child: IconButton(
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                        onPressed: () => onEditGuardian(1),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-
-          if (draft.guardian2Info != null &&
-              draft.guardian2Info!.name.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            ProfileCard(
-              child: Stack(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (_guardianChanged) _OrangeDot(),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              isEs
-                                  ? 'Cuidador Secundario'
-                                  : 'Secondary Guardian',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            _GuardianContent(guardian: draft.guardian2Info!),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (canEdit)
-                    Positioned(
-                      top: -6,
-                      right: -6,
-                      child: IconButton(
-                        icon: const Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: AppColors.primary,
-                        ),
-                        onPressed: () => onEditGuardian(2),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
         ],
       ],
+    ];
+
+    return AdaptiveTextScale(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useTwoColumns =
+              constraints.maxWidth >= AppBreakpoints.twoColumn;
+
+          if (useTwoColumns) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 60),
+              children: [
+                AdaptiveContent(
+                  maxWidth: AppBreakpoints.maxTwoColumnWidth,
+                  child: Row(
+                    key: const ValueKey('profile_summary_two_columns'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: leftColumn,
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: rightColumn,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 60),
+            children: [
+              AdaptiveContent(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...leftColumn,
+                    const SizedBox(height: 18),
+                    ...rightColumn,
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 

@@ -2425,7 +2425,7 @@ void main() {
 
       await _saveAddress(tester);
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 0);
@@ -2547,7 +2547,7 @@ void main() {
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 1);
@@ -3222,7 +3222,7 @@ void main() {
         expect(fakes.db.savePatientCallCount, greaterThanOrEqualTo(1));
         expect(fakes.db.savedOwnerUserIds.first, 'u-restored');
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsNothing,
         );
       },
@@ -3245,7 +3245,7 @@ void main() {
 
         expect(fakes.auth.restoreSessionCallCount, 1);
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsOneWidget,
         );
         expect(fakes.db.savePatientCallCount, 0);

@@ -43,15 +43,22 @@ class EmergencyBanner extends StatelessWidget {
 }
 
 class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({super.key, this.isDynamicDisconnect = false});
+  const OfflineBanner({
+    super.key,
+    this.isDynamicDisconnect = false,
+    this.readOnly = false,
+  });
 
   final bool isDynamicDisconnect;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
-    final String label = isDynamicDisconnect
+    final String label = readOnly
+        ? s.offlineReadOnlyBanner
+        : isDynamicDisconnect
         ? (isEs
               ? 'Sin conexión a Internet · Los cambios se guardarán localmente'
               : 'No internet connection · Changes will be saved locally')

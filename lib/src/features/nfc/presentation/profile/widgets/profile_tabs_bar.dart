@@ -20,7 +20,7 @@ class ProfileTabsBar extends StatelessWidget {
     final isLargeText = MediaQuery.textScalerOf(context).scale(13) > 18;
 
     return Container(
-      color: AppColors.primaryStrong,
+      color: AppColors.primary,
       width: double.infinity,
       alignment: Alignment.center,
       child: ConstrainedBox(
@@ -43,7 +43,7 @@ class ProfileTabsBar extends StatelessWidget {
           labelPadding: isLargeText
               ? const EdgeInsets.symmetric(horizontal: 14)
               : EdgeInsets.zero,
-          labelColor: AppColors.primaryStrong,
+          labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.white,
           labelStyle: const TextStyle(
             fontSize: 13,

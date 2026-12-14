@@ -12,7 +12,6 @@ import '../../../core/sync/sync_conflicts.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/locale_switcher.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../nfc/presentation/profile/patient_profile_screen.dart';
 
 class SyncQueueScreen extends StatefulWidget {
@@ -302,12 +301,13 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                       Expanded(
                         child: Text(
                           s.syncTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppColors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const LocaleSwitcher(),
@@ -472,12 +472,6 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                         ),
                 ),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),

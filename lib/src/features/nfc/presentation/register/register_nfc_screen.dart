@@ -8,7 +8,6 @@ import '../../../../core/di/app_scope.dart';
 import '../../../../design/tokens/app_colors.dart';
 import '../../../../shared/widgets/hwb_logo.dart';
 import '../../../../shared/widgets/locale_switcher.dart';
-import '../../../../shared/widgets/screen_bottom_handle.dart';
 import '../../domain/patient_record.dart';
 import '../../domain/register_draft.dart';
 import '../../../../core/nfc/nfc_payload_codec.dart';
@@ -710,12 +709,6 @@ class _RegisterNfcScreenState extends State<RegisterNfcScreen> {
                   if (!onSuccess) _ProgressBar(step: _step, total: 4),
                   Expanded(child: _buildStep()),
                 ],
-              ),
-              const Positioned(
-                left: 116,
-                right: 116,
-                bottom: 14,
-                child: ScreenBottomHandle(),
               ),
             ],
           ),

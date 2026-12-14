@@ -9,7 +9,7 @@ import '../../../design/tokens/app_colors.dart';
 import '../../../shared/country_display.dart';
 import '../../../shared/widgets/hwb_async_state_view.dart';
 import '../../../shared/widgets/hwb_screen_header.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
+import '../../../shared/widgets/adaptive_layout.dart';
 import '../data/stats_repository.dart';
 import '../domain/brigade_stats.dart';
 import '../domain/stats_date_range.dart';
@@ -192,14 +192,13 @@ class _BrigadeStatsScreenState extends State<BrigadeStatsScreen>
                       ? s.statsScreenTitleOrg
                       : s.statsScreenTitle,
                 ),
-                Expanded(child: _buildBody()),
+                Expanded(
+                  child: AdaptiveContent(
+                    maxWidth: AppBreakpoints.maxTwoColumnWidth,
+                    child: _buildBody(),
+                  ),
+                ),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),
@@ -696,6 +695,7 @@ class _KpiGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
     final bool isEs = s.isEs;
+    final bool isWide = AppBreakpoints.isTwoColumn(context);
     final bool monthly = stats.trend.isMonthly;
 
     final patientsTrend = _TrendLabel.from(
@@ -723,15 +723,21 @@ class _KpiGrid extends StatelessWidget {
         ? '$minorsCount · ${s.statsMinorsAsOfToday}'
         : minorsCount;
 
+    final encountersTrend = _TrendLabel.from(
+      stats.trend.encounters,
+      monthly: monthly,
+      isEs: isEs,
+    );
+
     return Column(
       children: [
         GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: isWide ? 4 : 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.8,
+          childAspectRatio: isWide ? 1.75 : 1.8,
           children: [
             _KpiCard(
               icon: Icons.people_outline,
@@ -740,6 +746,7 @@ class _KpiGrid extends StatelessWidget {
               sub: patientsTrend.text,
               subColor: patientsTrend.color,
               iconColor: AppColors.primary,
+              isWide: isWide,
             ),
             _KpiCard(
               icon: Icons.vaccines,
@@ -748,6 +755,7 @@ class _KpiGrid extends StatelessWidget {
               sub: vaccinesTrend.text,
               subColor: vaccinesTrend.color,
               iconColor: const Color(0xFF1565C0),
+              isWide: isWide,
             ),
             _KpiCard(
               icon: Icons.warning_amber_rounded,
@@ -755,6 +763,7 @@ class _KpiGrid extends StatelessWidget {
               value: fmt(stats.totals.allergies),
               sub: allergySub,
               iconColor: const Color(0xFFD84315),
+              isWide: isWide,
             ),
             _KpiCard(
               icon: Icons.child_care,
@@ -762,6 +771,7 @@ class _KpiGrid extends StatelessWidget {
               value: '${stats.totals.minorsPct.toStringAsFixed(0)}%',
               sub: minorsSub,
               iconColor: const Color(0xFF6A1B9A),
+              isWide: isWide,
             ),
           ],
         ),
@@ -770,17 +780,10 @@ class _KpiGrid extends StatelessWidget {
           icon: Icons.medical_information_outlined,
           label: s.statsTotalEncounters,
           value: fmt(stats.totals.encounters),
-          sub: _TrendLabel.from(
-            stats.trend.encounters,
-            monthly: monthly,
-            isEs: isEs,
-          ).text,
-          subColor: _TrendLabel.from(
-            stats.trend.encounters,
-            monthly: monthly,
-            isEs: isEs,
-          ).color,
+          sub: encountersTrend.text,
+          subColor: encountersTrend.color,
           iconColor: const Color(0xFF00695C),
+          isWide: isWide,
         ),
       ],
     );
@@ -795,16 +798,21 @@ class _KpiCard extends StatelessWidget {
     required this.sub,
     required this.iconColor,
     this.subColor,
+    this.isWide = false,
   });
+
   final IconData icon;
   final String label, value, sub;
   final Color iconColor;
   final Color? subColor;
+  final bool isWide;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      padding: isWide
+          ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+          : const EdgeInsets.fromLTRB(12, 10, 10, 10),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(12),
@@ -822,13 +830,13 @@ class _KpiCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: iconColor),
-              const SizedBox(width: 5),
+              Icon(icon, size: isWide ? 18 : 16, color: iconColor),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 10,
+                  style: TextStyle(
+                    fontSize: isWide ? 12 : 10,
                     color: AppColors.textSecondary,
                   ),
                   maxLines: 2,
@@ -840,8 +848,8 @@ class _KpiCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 22,
+            style: TextStyle(
+              fontSize: isWide ? 26 : 22,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -851,7 +859,7 @@ class _KpiCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: isWide ? 12 : 10,
               color: subColor ?? AppColors.textSecondary,
             ),
           ),

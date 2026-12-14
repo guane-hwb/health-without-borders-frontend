@@ -494,7 +494,8 @@ void main() {
       await tester.pumpWidget(_buildApp(patient: _fakePatient()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Fecha y hora (ISO 8601)'), findsOneWidget);
+      expect(find.text('Fecha y hora'), findsOneWidget);
+      expect(find.textContaining('ISO'), findsNothing);
       expect(find.text('Contexto de atención'), findsOneWidget);
       expect(find.text('Evaluación clínica'), findsOneWidget);
       expect(find.text('Diagnósticos & Egreso'), findsOneWidget);
@@ -1543,7 +1544,8 @@ void main() {
         await tester.pumpWidget(_buildApp(patient: patientUnknownSex));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('2010-01-01 · X'), findsOneWidget);
+        expect(find.textContaining('años · X'), findsOneWidget);
+        expect(find.textContaining('2010-01-01'), findsNothing);
       },
     );
   });
