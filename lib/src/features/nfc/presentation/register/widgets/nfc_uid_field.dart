@@ -120,7 +120,7 @@ class NfcUidField extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             SizedBox(
-              height: 44,
+              height: 48,
               width: 56,
               child: ElevatedButton(
                 onPressed: scanning ? null : onScan,

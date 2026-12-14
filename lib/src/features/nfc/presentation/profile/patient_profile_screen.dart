@@ -14,7 +14,6 @@ import '../../../../core/storage/local_database.dart';
 import '../../../../core/sync/sync_engine.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../design/tokens/app_colors.dart';
-import '../../../../shared/widgets/screen_bottom_handle.dart';
 import '../../../auth/domain/user_session.dart';
 import '../../domain/patient_record.dart';
 import '../add_consultation_screen.dart';
@@ -441,8 +440,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
       // Nothing was saved, so leaving must warn as after a failed save.
       setState(() => _lastSaveFailed = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sesión no activa. Vuelve a iniciar sesión.'),
+        SnackBar(
+          content: Text(AppStrings.of(context).sessionInactiveRelogin),
           backgroundColor: Colors.red,
         ),
       );
@@ -735,108 +734,124 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
 
   Widget _buildProfile(BuildContext context) {
     final p = _draft;
+    final scaledTitle = MediaQuery.textScalerOf(context).scale(17);
+    final appBarHeight = (scaledTitle * 2.6).clamp(kToolbarHeight, 108.0);
+
     return Scaffold(
       backgroundColor: const Color(0xFFF2F6FA),
       body: SafeArea(
         child: Stack(
           children: [
-            Column(
-              children: [
-                ProfileHeader(
-                  patient: p,
-                  hasUnsyncedChanges: !_hasInternet && _hasUnsyncedChanges,
-                  lastSyncedAt: widget.lastSyncedAt,
-                  isSyncing: _isSyncing,
-                  onSync: widget.readOnly ? null : () => _sync(),
-                  onBack: () async {
-                    if (await confirmProfileExit(context, _lastSaveFailed)) {
-                      if (!context.mounted) return;
-                      Navigator.of(context).popUntil((r) => r.isFirst);
-                    }
-                  },
+            NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverAppBar(
+                  pinned: true,
+                  automaticallyImplyLeading: false,
+                  backgroundColor: AppColors.primary,
+                  elevation: 0,
+                  toolbarHeight: appBarHeight,
+                  titleSpacing: 4,
+                  title: ProfileHeader(
+                    patient: p,
+                    hasUnsyncedChanges: !_hasInternet && _hasUnsyncedChanges,
+                    lastSyncedAt: widget.lastSyncedAt,
+                    isSyncing: _isSyncing,
+                    compact: true,
+                    onSync: widget.readOnly ? null : () => _sync(),
+                    onBack: () async {
+                      if (await confirmProfileExit(context, _lastSaveFailed)) {
+                        if (!context.mounted) return;
+                        await Navigator.of(context).maybePop();
+                      }
+                    },
+                  ),
                 ),
-                ProfileTabsBar(controller: _tabController, draft: _draft),
-                if (widget.emergency) const EmergencyBanner(),
-                if (!_hasInternet || widget.offline)
-                  OfflineBanner(isDynamicDisconnect: !_hasInternet),
-                if (!widget.readOnly &&
-                    (_chipStatus?.anyDirty ?? false) &&
-                    _conflictEffect != SyncResultEffect.conflictsKept)
-                  NfcStaleBanner(
-                    isUpdating: _isUpdatingChips,
-                    onUpdate: _updateNfcChips,
-                  ),
-                if (_draft.patientId.isNotEmpty)
-                  SyncConflictBanner(
-                    patientId: _draft.patientId,
-                    serverCopyShown:
-                        _conflictEffect == SyncResultEffect.replacedByServer ||
-                        (_conflictEffect == null &&
-                            !widget.offline &&
-                            !widget.readOnly),
-                  ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
+                SliverToBoxAdapter(
+                  child: Column(
                     children: [
-                      ProfileTabSummary(
-                        draft: _draft,
-                        original: _original,
-                        canEdit:
-                            !widget.readOnly &&
-                            (_currentRole.canAddConsultation ||
-                                _currentRole.canAddVaccine),
-                        onEditVitalSigns: () =>
-                            PatientProfileSheets.openVitalSignsSheet(
-                              context,
-                              draft: _draft,
-                              original: _original,
-                              onConfirm: _updateVitalSigns,
-                            ),
-                        onEditAddress: () =>
-                            PatientProfileSheets.openAddressSheet(
-                              context,
-                              address: _draft.patientInfo.address,
-                              onConfirm: _updateAddress,
-                            ),
-                        onEditGuardian: (i) =>
-                            PatientProfileSheets.openGuardianSheet(
-                              context,
-                              draft: _draft,
-                              guardianIndex: i,
-                              onConfirm: (updated) {
-                                _draftController.updateGuardian(i, updated);
-                                unawaited(_saveAndPendingSync());
-                              },
-                            ),
-                        onOpenAllergies: _openAllergiesSheet,
-                        onOpenBackground: _openBackgroundSheet,
-                        onReassignDevice:
-                            (widget.allowReassign && !widget.readOnly)
-                            ? _reassignDevices
-                            : null,
+                      ProfileHeaderDetails(
+                        patient: p,
+                        hasUnsyncedChanges:
+                            !_hasInternet && _hasUnsyncedChanges,
                       ),
-                      ProfileTabConsultations(
-                        draft: _draft,
-                        canAdd:
-                            !widget.readOnly && _currentRole.canAddConsultation,
-                        onAdd: _navigateAddConsultation,
-                      ),
-                      ProfileTabVaccines(
-                        draft: _draft,
-                        canEdit: !widget.readOnly && _currentRole.canAddVaccine,
-                        onAdd: _navigateAddVaccine,
-                      ),
+                      ProfileTabsBar(controller: _tabController, draft: _draft),
+                      if (widget.emergency) const EmergencyBanner(),
+                      if (!_hasInternet || widget.offline)
+                        OfflineBanner(
+                          isDynamicDisconnect: !_hasInternet,
+                          readOnly: widget.readOnly,
+                        ),
+                      if (!widget.readOnly &&
+                          (_chipStatus?.anyDirty ?? false) &&
+                          _conflictEffect != SyncResultEffect.conflictsKept)
+                        NfcStaleBanner(
+                          isUpdating: _isUpdatingChips,
+                          onUpdate: _updateNfcChips,
+                        ),
+                      if (_draft.patientId.isNotEmpty)
+                        SyncConflictBanner(
+                          patientId: _draft.patientId,
+                          serverCopyShown:
+                              _conflictEffect ==
+                                  SyncResultEffect.replacedByServer ||
+                              (_conflictEffect == null &&
+                                  !widget.offline &&
+                                  !widget.readOnly),
+                        ),
                     ],
                   ),
                 ),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
+              body: TabBarView(
+                controller: _tabController,
+                children: [
+                  ProfileTabSummary(
+                    draft: _draft,
+                    original: _original,
+                    canEdit:
+                        !widget.readOnly &&
+                        (_currentRole.canAddConsultation ||
+                            _currentRole.canAddVaccine),
+                    onEditVitalSigns: () =>
+                        PatientProfileSheets.openVitalSignsSheet(
+                          context,
+                          draft: _draft,
+                          original: _original,
+                          onConfirm: _updateVitalSigns,
+                        ),
+                    onEditAddress: () => PatientProfileSheets.openAddressSheet(
+                      context,
+                      address: _draft.patientInfo.address,
+                      onConfirm: _updateAddress,
+                    ),
+                    onEditGuardian: (i) =>
+                        PatientProfileSheets.openGuardianSheet(
+                          context,
+                          draft: _draft,
+                          guardianIndex: i,
+                          onConfirm: (updated) {
+                            _draftController.updateGuardian(i, updated);
+                            unawaited(_saveAndPendingSync());
+                          },
+                        ),
+                    onOpenAllergies: _openAllergiesSheet,
+                    onOpenBackground: _openBackgroundSheet,
+                    onReassignDevice: (widget.allowReassign && !widget.readOnly)
+                        ? _reassignDevices
+                        : null,
+                  ),
+                  ProfileTabConsultations(
+                    draft: _draft,
+                    canAdd: !widget.readOnly && _currentRole.canAddConsultation,
+                    onAdd: _navigateAddConsultation,
+                  ),
+                  ProfileTabVaccines(
+                    draft: _draft,
+                    canEdit: !widget.readOnly && _currentRole.canAddVaccine,
+                    onAdd: _navigateAddVaccine,
+                  ),
+                ],
+              ),
             ),
           ],
         ),

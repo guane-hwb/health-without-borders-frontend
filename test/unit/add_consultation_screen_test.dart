@@ -494,7 +494,8 @@ void main() {
       await tester.pumpWidget(_buildApp(patient: _fakePatient()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Fecha y hora (ISO 8601)'), findsOneWidget);
+      expect(find.text('Fecha y hora'), findsOneWidget);
+      expect(find.textContaining('ISO'), findsNothing);
       expect(find.text('Contexto de atención'), findsOneWidget);
       expect(find.text('Evaluación clínica'), findsOneWidget);
       expect(find.text('Diagnósticos & Egreso'), findsOneWidget);
@@ -558,7 +559,7 @@ void main() {
       expect(find.textContaining('alergia'), findsNothing);
     });
 
-    testWidgets('con alergias muestra contador en badge del paciente', (
+    testWidgets('con alergias muestra alérgenos y reacción en la franja fija', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -566,7 +567,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('1 alergia'), findsOneWidget);
+      expect(
+        find.textContaining('Penicilina', findRichText: true),
+        findsWidgets,
+      );
+      expect(
+        find.textContaining('Urticaria', findRichText: true),
+        findsWidgets,
+      );
+      expect(find.textContaining('1 alergia'), findsNothing);
     });
 
     testWidgets('campos de evaluación clínica tienen los hints correctos', (
@@ -868,23 +877,32 @@ void main() {
         },
       );
 
-      testWidgets('Badge de alergias del paciente renderiza plural en inglés', (
-        tester,
-      ) async {
-        final patientWithAllergies = _fakePatient(
-          allergies: [
-            AllergyInfo(category: '01', allergen: 'Penicilina'),
-            AllergyInfo(category: '02', allergen: 'Maní'),
-          ],
-        );
+      testWidgets(
+        'Franja de alergias del paciente muestra alérgenos en inglés',
+        (tester) async {
+          final patientWithAllergies = _fakePatient(
+            allergies: [
+              AllergyInfo(category: '01', allergen: 'Penicilina'),
+              AllergyInfo(category: '02', allergen: 'Maní'),
+            ],
+          );
 
-        await tester.pumpWidget(
-          _buildApp(patient: patientWithAllergies, locale: 'en'),
-        );
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            _buildApp(patient: patientWithAllergies, locale: 'en'),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.textContaining('2 allergies'), findsOneWidget);
-      });
+          expect(
+            find.textContaining('Allergies:', findRichText: true),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('Penicilina', findRichText: true),
+            findsWidgets,
+          );
+          expect(find.textContaining('Maní', findRichText: true), findsWidgets);
+        },
+      );
     },
   );
 
@@ -1526,7 +1544,8 @@ void main() {
         await tester.pumpWidget(_buildApp(patient: patientUnknownSex));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('2010-01-01 · X'), findsOneWidget);
+        expect(find.textContaining('años · X'), findsOneWidget);
+        expect(find.textContaining('2010-01-01'), findsNothing);
       },
     );
   });

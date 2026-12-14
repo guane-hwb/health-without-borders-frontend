@@ -9,37 +9,33 @@ class LocaleSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = AppLocale.of(context).locale;
+    final loc = AppLocale.of(context);
+    final locale = loc.locale;
     final isEs = locale == 'es';
 
     return Semantics(
-      label: isEs ? 'Cambiar idioma' : 'Change language',
-      hint: isEs ? 'Seleccionar español o inglés' : 'Select Spanish or English',
-      container: true,
-      child: Container(
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: ['es', 'en'].map((lang) {
-            final selected = locale == lang;
-            final langName = lang == 'es' ? 'Español' : 'English';
-            return Semantics(
-              button: true,
-              selected: selected,
-              label: langName,
-              child: InkWell(
-                onTap: () => AppLocale.of(context).setLocale(lang),
-                borderRadius: BorderRadius.circular(6),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: 30,
-                    minHeight: 25,
-                  ),
-                  child: Container(
+      button: true,
+      label: isEs ? 'Cambiar idioma a inglés' : 'Switch language to Spanish',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => loc.setLocale(isEs ? 'en' : 'es'),
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: ['es', 'en'].map((lang) {
+                  final selected = locale == lang;
+                  return Container(
                     margin: const EdgeInsets.only(left: 2),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -60,11 +56,11 @@ class LocaleSwitcher extends StatelessWidget {
                         color: selected ? AppColors.primary : AppColors.white,
                       ),
                     ),
-                  ),
-                ),
+                  );
+                }).toList(),
               ),
-            );
-          }).toList(),
+            ),
+          ),
         ),
       ),
     );

@@ -1694,4 +1694,38 @@ void main() {
       },
     );
   });
+
+  group('Step2Guardian — textos propios del registro', () {
+    testWidgets(
+      'muestra Cuidador 1, Cuidador 2, Autorización de tratamiento de datos y aviso de menor',
+      (tester) async {
+        resizeViewport(tester);
+        await tester.pumpWidget(buildSubject(requiredForMinor: true));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('El paciente es menor: registre al menos un cuidador.'),
+          findsOneWidget,
+        );
+        expect(find.text('Cuidador 1'), findsOneWidget);
+        expect(find.text('Editar cuidador 1'), findsNothing);
+        expect(
+          find.textContaining(
+            'Autorización de tratamiento de datos',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Confirmar cambios', findRichText: true),
+          findsNothing,
+        );
+
+        await tester.tap(find.text('Agregar'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cuidador 2'), findsOneWidget);
+      },
+    );
+  });
 }

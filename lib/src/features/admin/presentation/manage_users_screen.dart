@@ -9,7 +9,6 @@ import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/hwb_async_state_view.dart';
 import '../../../shared/widgets/hwb_detail_row.dart';
 import '../../../shared/widgets/hwb_screen_header.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../auth/domain/user_session.dart';
 
 class ManageUsersScreen extends StatefulWidget {
@@ -101,12 +100,6 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                 ),
                 Expanded(child: _buildContent(s)),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),

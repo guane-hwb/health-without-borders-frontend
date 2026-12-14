@@ -21,7 +21,6 @@ import 'package:health_without_borders_frontend/src/features/auth/domain/user_se
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/patient_profile_screen.dart';
 import 'package:health_without_borders_frontend/src/features/sync/presentation/sync_queue_screen.dart';
-import 'package:health_without_borders_frontend/src/shared/widgets/screen_bottom_handle.dart';
 
 class MockLocalDatabase extends Mock implements LocalDatabase {}
 
@@ -1024,26 +1023,6 @@ void main() {
     });
   });
 
-  group('SyncQueueScreen – ScreenBottomHandle', () {
-    testWidgets('ScreenBottomHandle siempre se renderiza', (tester) async {
-      when(
-        () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
-      ).thenAnswer((_) async => []);
-
-      await tester.pumpWidget(
-        buildTestApp(
-          child: const SyncQueueScreen(),
-          db: db,
-          syncEngine: syncEngine,
-          reachability: reachability,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ScreenBottomHandle), findsOneWidget);
-    });
-  });
-
   group('SyncQueueScreen – navegación', () {
     testWidgets('el botón back hace pop de la pantalla al presionarse', (
       tester,
@@ -1429,7 +1408,7 @@ void main() {
     );
 
     testWidgets(
-      'handles HTTP 403 and HTTP 422 error messages in cards (ES & EN)',
+      'handles HTTP 403 and HTTP 422 error messages without jargon or retry button',
       (tester) async {
         when(
           () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
@@ -1459,11 +1438,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Acceso denegado (403)'), findsOneWidget);
-        expect(
-          find.textContaining('Error de validación (422)'),
-          findsOneWidget,
-        );
+        final s = AppStrings.forTesting('es');
+        expect(find.text(s.syncErrorForbidden), findsOneWidget);
+        expect(find.text(s.syncErrorValidation), findsOneWidget);
+        expect(find.textContaining('403'), findsNothing);
+        expect(find.textContaining('422'), findsNothing);
+        expect(find.textContaining('backend'), findsNothing);
+        expect(find.textContaining('Sync'), findsNothing);
+        expect(find.text(s.syncNow), findsNothing);
+        expect(find.text(s.review), findsNWidgets(2));
       },
     );
 

@@ -729,7 +729,7 @@ class _Step2State extends State<Step2Guardian> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            isEs ? 'Editar cuidador 1' : 'Edit guardian 1',
+                            isEs ? 'Cuidador 1' : 'Guardian 1',
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -1205,7 +1205,12 @@ class _AuthSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildLabel(s.confirmChanges, true),
+          _buildLabel(
+            isEs
+                ? 'Autorización de tratamiento de datos'
+                : 'Data processing authorization',
+            true,
+          ),
           const SizedBox(height: 14),
 
           _AuthCheckbox(
@@ -1766,7 +1771,11 @@ class _NoticeBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              isWarning ? s.guardianRequiredSub : s.guardianHelper,
+              isWarning
+                  ? (s.isEs
+                        ? 'El paciente es menor: registre al menos un cuidador.'
+                        : 'The patient is a minor: register at least one guardian.')
+                  : s.guardianHelper,
               style: TextStyle(
                 fontSize: 13,
                 color: isWarning
@@ -2117,7 +2126,7 @@ class _Guardian2Section extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  '${s.editGuardianTitle} 2',
+                  isEs ? 'Cuidador 2' : 'Guardian 2',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,

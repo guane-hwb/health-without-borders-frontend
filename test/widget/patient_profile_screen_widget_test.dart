@@ -2434,7 +2434,7 @@ void main() {
 
       await _saveAddress(tester);
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 0);
@@ -2478,7 +2478,7 @@ void main() {
     });
 
     testWidgets('un sync manual que guarda el borrador lo retira: la flecha '
-        'vuelve al inicio sin preguntar', (tester) async {
+        'vuelve a la pantalla anterior sin preguntar', (tester) async {
       final db = _FaultyLocalDatabase()..throwOnSavePatient = true;
       await _pumpProfileOverReading(tester, localDatabase: db);
       await _saveAddress(tester);
@@ -2491,7 +2491,7 @@ void main() {
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(PatientProfileScreen), findsNothing);
-      expect(find.text('Inicio'), findsOneWidget);
+      expect(find.text('Lectura NFC'), findsOneWidget);
     });
 
     testWidgets('una reasignación que guarda el borrador lo retira', (
@@ -2556,7 +2556,7 @@ void main() {
       await tester.tap(find.text('Reintentar'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+        find.text('Sesión no activa. Vuelva a iniciar sesión.'),
         findsOneWidget,
       );
       expect(db.savePatientCallCount, 1);
@@ -3231,7 +3231,7 @@ void main() {
         expect(fakes.db.savePatientCallCount, greaterThanOrEqualTo(1));
         expect(fakes.db.savedOwnerUserIds.first, 'u-restored');
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsNothing,
         );
       },
@@ -3254,7 +3254,7 @@ void main() {
 
         expect(fakes.auth.restoreSessionCallCount, 1);
         expect(
-          find.text('Sesión no activa. Vuelve a iniciar sesión.'),
+          find.text('Sesión no activa. Vuelva a iniciar sesión.'),
           findsOneWidget,
         );
         expect(fakes.db.savePatientCallCount, 0);

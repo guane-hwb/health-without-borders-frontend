@@ -14,6 +14,7 @@ import '../../features/nfc/presentation/read_nfc_screen.dart';
 import '../../features/nfc/presentation/register/register_nfc_screen.dart';
 import '../../features/sync/presentation/sync_queue_screen.dart';
 import '../di/app_scope.dart';
+import '../i18n/app_strings.dart';
 
 abstract class AppRoutes {
   static const String home = '/home';
@@ -74,70 +75,79 @@ abstract class AppRoutes {
         if (role.canScanNfc) {
           return const ReadNfcScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case registerNfc:
         if (role.canRegisterPatient) {
           return const RegisterNfcScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case lossWristband:
         if (role.canSearchPatient) {
           return const LossOfWristbandScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case syncQueue:
         if (role.canSyncPatient) {
           return const SyncQueueScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case manageOrgs:
         if (role.isSuperadmin) {
           return const ManageOrganizationsScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case manageUsers:
         if (role.canManageUsers) {
           return const ManageUsersScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case brigadeStats:
         if (role.isSuperadmin) {
           return const BrigadeStatsScreen();
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       case brigadeStatsOrg:
         if (role.canViewAnalytics) {
           return const BrigadeStatsScreen(scopeToOwnOrganization: true);
         }
-        return _forbiddenScreen();
+        return _forbiddenScreen(context);
 
       default:
         return const HomeScreen();
     }
   }
 
-  static Widget _forbiddenScreen() {
+  static Widget _forbiddenScreen(BuildContext context) {
+    final hasLocale =
+        context.dependOnInheritedWidgetOfExactType<AppLocale>() != null;
+    final title = hasLocale
+      ? AppStrings.of(context).accessRestrictedTitle
+      : 'Acceso restringido';
+    final message = hasLocale
+      ? AppStrings.of(context).accessRestrictedMessage
+      : 'No tienes permiso para acceder a esta pantalla.';
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Acceso Restringido')),
-      body: const Center(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
         child: Padding(
-          padding: EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.gpp_maybe_rounded, size: 64, color: Colors.red),
-              SizedBox(height: 16),
+              const Icon(Icons.gpp_maybe_rounded, size: 64, color: Colors.red),
+              const SizedBox(height: 16),
               Text(
-                'No tienes permisos suficientes para acceder a esta sección.',
+                message,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
+                style: const TextStyle(fontSize: 16),
               ),
             ],
           ),

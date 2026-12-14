@@ -263,6 +263,24 @@ void main() {
       await tester.pumpWidget(buildSubject());
       expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     });
+
+    testWidgets(
+      'el campo de contraseña vacío no muestra puntos y usa el texto de ayuda',
+      (tester) async {
+        await tester.pumpWidget(buildSubject());
+        final s = AppStrings.forTesting('es');
+
+        final passwordField = tester.widget<TextField>(
+          find.descendant(
+            of: find.byType(TextFormField).last,
+            matching: find.byType(TextField),
+          ),
+        );
+
+        expect(passwordField.decoration?.hintText, s.passwordHint);
+        expect(passwordField.decoration?.hintText, isNot(contains('•')));
+      },
+    );
   });
 
   // ── Group 2: Form Validations ────────────────────────────────────
@@ -273,7 +291,7 @@ void main() {
       await tester.pumpWidget(buildSubject());
       await tester.tap(find.byType(ElevatedButton));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Ingresa'), findsWidgets);
+      expect(find.textContaining('Ingrese'), findsWidgets);
     });
 
     testWidgets('muestra error de email invalido con formato incorrecto', (
@@ -304,8 +322,8 @@ void main() {
       );
       await tester.enterText(find.byType(TextFormField).last, 'password123');
       await tester.pump();
-      expect(find.text('Ingresa tu correo electrónico'), findsNothing);
-      expect(find.text('Ingresa tu contraseña'), findsNothing);
+      expect(find.text('Ingrese su correo electrónico'), findsNothing);
+      expect(find.text('Ingrese su contraseña'), findsNothing);
       expect(find.textContaining('no válido'), findsNothing);
       expect(find.textContaining('al menos 6'), findsNothing);
     });
@@ -339,7 +357,7 @@ void main() {
     for (final (String email, String message) in <(String, String)>[
       ('sin-arroba', 'Correo electrónico no válido'),
       ('a@b', 'Correo electrónico no válido'),
-      ('', 'Ingresa tu correo electrónico'),
+      ('', 'Ingrese su correo electrónico'),
     ]) {
       testWidgets('rechaza «$email» sin enviar la petición', (tester) async {
         await submitEmail(tester, email);

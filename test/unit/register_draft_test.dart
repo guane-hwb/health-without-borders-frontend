@@ -18,10 +18,10 @@ void main() {
       expect(draft.firstLastName, '');
       expect(draft.secondLastName, isNull);
       expect(draft.dob, isNull);
-      expect(draft.biologicalSex, 'F');
+      expect(draft.biologicalSex, isNull);
       expect(draft.genderIdentity, isNull);
-      expect(draft.nationalityCode, 'COL');
-      expect(draft.nationalityName, 'Colombia');
+      expect(draft.nationalityCode, isNull);
+      expect(draft.nationalityName, isNull);
       expect(draft.ethnicity, isNull);
       expect(draft.ethnicCommunity, isNull);
       expect(draft.disabilityCategory, isNull);
@@ -82,9 +82,9 @@ void main() {
           expect(record.patientInfo.firstLastName, '');
           expect(record.patientInfo.secondLastName, isNull);
           expect(record.patientInfo.dob, '');
-          expect(record.patientInfo.nationalityCode, 'COL');
-          expect(record.patientInfo.nationalityName, 'Colombia');
-          expect(record.patientInfo.biologicalSex, 'F');
+          expect(record.patientInfo.nationalityCode, '');
+          expect(record.patientInfo.nationalityName, isNull);
+          expect(record.patientInfo.biologicalSex, '');
           expect(record.patientInfo.genderIdentity, isNull);
           expect(record.patientInfo.ethnicity, isNull);
           expect(record.patientInfo.ethnicCommunity, isNull);

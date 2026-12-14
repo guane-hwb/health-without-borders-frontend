@@ -208,60 +208,20 @@ void main() {
     });
   });
 
-  // ── 2. Document type dropdown ────────────────────────────────────────────
-  group('_DocTypeDropdown', () {
-    testWidgets('shows default TI selection', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-      expect(find.text('TI'), findsWidgets);
-      _resetScreenSize(tester);
-    });
-
-    testWidgets('opens dropdown and changes selection to CC', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-
-      await tester.tap(find.text('TI').first);
-      await tester.pumpAndSettle();
-
-      expect(find.text('CC — Cédula de ciudadanía'), findsOneWidget);
-
-      await tester.tap(find.text('CC — Cédula de ciudadanía'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('CC'), findsWidgets);
-      _resetScreenSize(tester);
-    });
-
-    testWidgets('all doc type options are rendered in the dropdown', (
+  // ── 2. Document type field removed (ux-nov26-busqueda-tipo-doc-sin-efecto) ──
+  group('Document type field', () {
+    testWidgets('does not render unused document type dropdown', (
       tester,
     ) async {
       _setMobileScreenSize(tester);
       await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
       await tester.pump();
 
-      await tester.tap(find.text('TI').first);
-      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButton<String>), findsNothing);
+      final s = AppStrings.forTesting('es');
+      expect(find.text(s.documentTypeLabel), findsNothing);
+      expect(find.text(s.documentNumberLabel), findsOneWidget);
 
-      for (final label in [
-        'TI — Tarjeta de identidad',
-        'CC — Cédula de ciudadanía',
-        'RC — Registro civil',
-        'CE — Cédula de extranjería',
-        'PA — Pasaporte',
-        'PE — Permiso especial',
-        'PT — PPT',
-        'MS — Menor sin ID',
-        'AS — Adulto sin ID',
-      ]) {
-        expect(
-          find.text(label),
-          findsAny,
-          reason: '$label should be in the dropdown',
-        );
-      }
       _resetScreenSize(tester);
     });
   });
@@ -688,19 +648,7 @@ void main() {
     });
   });
 
-  // ── 11. ScreenBottomHandle ───────────────────────────────────────────────
-  group('ScreenBottomHandle', () {
-    testWidgets('is present in the widget tree', (tester) async {
-      _setMobileScreenSize(tester);
-      await tester.pumpWidget(_wrap(const LossOfWristbandScreen()));
-      await tester.pump();
-
-      expect(find.byType(Stack), findsWidgets);
-      _resetScreenSize(tester);
-    });
-  });
-
-  // ── 12. Localization Switcher ────────────────────────────────────────────
+  // ── 11. Localization Switcher ────────────────────────────────────────────
   group('Localization Switcher', () {
     testWidgets('switching language from ES to EN updates UI strings', (
       tester,

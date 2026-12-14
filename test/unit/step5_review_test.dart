@@ -247,16 +247,16 @@ void main() {
   });
 
   group('RegisterDraft — valores iniciales', () {
-    test('biologicalSex por defecto es "F"', () {
-      expect(RegisterDraft().biologicalSex, 'F');
+    test('biologicalSex por defecto es null', () {
+      expect(RegisterDraft().biologicalSex, isNull);
     });
 
     test('documentType por defecto es "TI"', () {
       expect(RegisterDraft().documentType, 'TI');
     });
 
-    test('nationalityCode por defecto es "COL"', () {
-      expect(RegisterDraft().nationalityCode, 'COL');
+    test('nationalityCode por defecto es null', () {
+      expect(RegisterDraft().nationalityCode, isNull);
     });
 
     test('listas empiezan vacías', () {

@@ -11,10 +11,10 @@ import '../../../core/network/api_error_codes.dart';
 import '../../../core/utils/clinical_time.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/discard_changes_dialog.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../domain/patient_record.dart';
 import 'shared_read_nfc_header.dart';
 import './profile/shared/voice_text_area.dart';
+import 'patient_allergy_banner.dart';
 
 /// Screen for adding a medical consultation (MedicalHistoryItem) to a patient.
 /// Covers every field of MedicalHistoryItem from patient.py.
@@ -470,6 +470,10 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                     title: s.addConsultation,
                     onBack: () => Navigator.of(context).maybePop(),
                   ),
+                  if (_patient != null &&
+                      !_saved &&
+                      _patient!.allergies.isNotEmpty)
+                    PatientAllergyBanner(allergies: _patient!.allergies),
                   Expanded(
                     child: _patient == null
                         ? _buildScanStep()
@@ -478,12 +482,6 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                         : _buildFormStep(),
                   ),
                 ],
-              ),
-              const Positioned(
-                left: 116,
-                right: 116,
-                bottom: 14,
-                child: ScreenBottomHandle(),
               ),
             ],
           ),
@@ -498,7 +496,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -511,6 +509,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
           const SizedBox(height: 16),
           Text(
             isEs ? 'Escanear paciente' : 'Scan patient',
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w600,
@@ -559,9 +558,8 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             ),
           ],
           const SizedBox(height: 24),
-          SizedBox(
-            width: 200,
-            height: 40,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 200, minHeight: 48),
             child: OutlinedButton.icon(
               onPressed: _showManualSearchDialog,
               style: OutlinedButton.styleFrom(
@@ -630,6 +628,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final p = _patient!;
     final s = AppStrings.of(context);
     final isEs = s.isEs;
+    final stackFields = MediaQuery.textScalerOf(context).scale(14) > 20;
 
     final careModalityOpts = {
       '01': s.modIntramural,
@@ -743,30 +742,49 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             icon: Icons.badge_outlined,
             title: s.practitioner,
             children: [
-              Row(
-                children: [
-                  SizedBox(
-                    width: 160,
-                    child: _dropdownField(
-                      s.documentTypeLabel,
-                      _practitionerDocType,
-                      docTypeOpts,
-                      (v) {
-                        if (v != null) setState(() => _practitionerDocType = v);
-                      },
+              if (stackFields) ...[
+                _dropdownField(
+                  s.documentTypeLabel,
+                  _practitionerDocType,
+                  docTypeOpts,
+                  (v) {
+                    if (v != null) setState(() => _practitionerDocType = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                _textField(
+                  s.documentNumberLabel,
+                  _practitionerDocCtrl,
+                  Icons.badge,
+                  keyboardType: TextInputType.number,
+                ),
+              ] else
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 160,
+                      child: _dropdownField(
+                        s.documentTypeLabel,
+                        _practitionerDocType,
+                        docTypeOpts,
+                        (v) {
+                          if (v != null) {
+                            setState(() => _practitionerDocType = v);
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _textField(
-                      s.documentNumberLabel,
-                      _practitionerDocCtrl,
-                      Icons.badge,
-                      keyboardType: TextInputType.number,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _textField(
+                        s.documentNumberLabel,
+                        _practitionerDocCtrl,
+                        Icons.badge,
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 10),
               _textField(s.name, _practitionerNameCtrl, Icons.person_outline),
             ],
@@ -854,36 +872,52 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             children: [
               if (_patient?.allergies.any((a) => a.category == '01') ==
                   true) ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.error.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.warning,
-                        size: 16,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          isEs
-                              ? 'Paciente con alergias registradas. Verifique antes de prescribir.'
-                              : 'Patient has recorded allergies. Check before prescribing.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.error,
-                          ),
+                Builder(
+                  builder: (_) {
+                    final medAllergies = _patient!.allergies
+                        .where((a) => a.category == '01')
+                        .toList();
+                    final names = PatientAllergyBanner.formatAllergies(
+                      medAllergies,
+                    );
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.riskRed,
+                          width: 1.2,
                         ),
                       ),
-                    ],
-                  ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: AppColors.riskRed,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isEs
+                                  ? 'Alergias a medicamentos: $names. Verifique antes de prescribir.'
+                                  : 'Medication allergies: $names. Check before prescribing.',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.riskRed,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 10),
               ],
@@ -908,8 +942,11 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                 ),
               ],
               const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: 48,
+                ),
                 child: OutlinedButton.icon(
                   onPressed: _addPrescription,
                   icon: const Icon(Icons.add, size: 18),
@@ -917,7 +954,10 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -956,15 +996,21 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
           ),
           const SizedBox(height: 28),
 
-          SizedBox(
-            width: double.infinity,
-            height: 50,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 50,
+            ),
             child: ElevatedButton.icon(
               key: const ValueKey('guardar_consulta_btn'),
               onPressed: (!_isFormValid || _isSaving) ? null : _save,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 disabledBackgroundColor: AppColors.disabled,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -981,6 +1027,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                   : const Icon(Icons.save, size: 22, color: AppColors.white),
               label: Text(
                 _isSaving ? s.saving : s.addConsultationButton,
+                textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.white, fontSize: 16),
               ),
             ),
@@ -996,7 +1043,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1027,6 +1074,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
               fontSize: 14,
               color: AppColors.textSecondary,
             ),
+            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
           _StatusRow(
@@ -1073,9 +1121,11 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
             ),
           ],
           const SizedBox(height: 40),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 48,
+            ),
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).pop(_createdConsultation),
               style: OutlinedButton.styleFrom(
@@ -1243,7 +1293,6 @@ class _PatientBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final isEs = s.isEs;
 
     final sexLabel =
         {
@@ -1252,6 +1301,11 @@ class _PatientBadge extends StatelessWidget {
           'I': s.sexIndeterminate,
         }[patient.patientInfo.biologicalSex] ??
         patient.patientInfo.biologicalSex;
+
+    final dobDate = tryParsePatientDate(patient.patientInfo.dob);
+    final ageLabel = dobDate != null
+        ? s.formatAge(dobDate)
+        : patient.patientInfo.dob;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1277,7 +1331,7 @@ class _PatientBadge extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${patient.patientInfo.dob} · $sexLabel',
+                  '$ageLabel · $sexLabel',
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -1286,35 +1340,6 @@ class _PatientBadge extends StatelessWidget {
               ],
             ),
           ),
-          if (patient.allergies.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.warning_amber,
-                    size: 14,
-                    color: AppColors.error,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    patient.allergies.length == 1
-                        ? '1 ${isEs ? 'alergia' : 'allergy'}'
-                        : '${patient.allergies.length} ${isEs ? 'alergias' : 'allergies'}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -1353,12 +1378,14 @@ class _SectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: AppColors.primary),
               const SizedBox(width: 7),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.secondary,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.secondary,
+                  ),
                 ),
               ),
             ],
@@ -1457,15 +1484,17 @@ class _DateTimeRow extends StatelessWidget {
                         color: AppColors.secondary,
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        value != null
-                            ? _format(value!)
-                            : (isEs ? '— no definido —' : '— undefined —'),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: value != null
-                              ? AppColors.textPrimary
-                              : AppColors.disabled,
+                      Expanded(
+                        child: Text(
+                          value != null
+                              ? _format(value!)
+                              : (isEs ? '— no definido —' : '— undefined —'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: value != null
+                                ? AppColors.textPrimary
+                                : AppColors.disabled,
+                          ),
                         ),
                       ),
                     ],
@@ -1508,17 +1537,25 @@ class _StatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 20, color: color),
         const SizedBox(width: 10),
-        Text(
-          '$label:',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            '$label:',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
         ),
         const SizedBox(width: 6),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+        Expanded(
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
         ),
       ],
     );

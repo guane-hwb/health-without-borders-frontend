@@ -265,7 +265,10 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.byType(SnackBar), findsOneWidget);
-          expect(find.text('Micrófono no disponible'), findsOneWidget);
+          expect(
+            find.text(AppStrings.forTesting('es').dictationUnavailableHint),
+            findsOneWidget,
+          );
         },
       );
 
@@ -291,7 +294,10 @@ void main() {
         await tester.tap(find.byIcon(Icons.mic_none_rounded));
         await tester.pumpAndSettle();
 
-        expect(find.text('Microphone not available'), findsOneWidget);
+        expect(
+          find.text(AppStrings.forTesting('en').dictationUnavailableHint),
+          findsOneWidget,
+        );
       });
 
       testWidgets('4. Exception durante _initSpeech deshabilita speech', (
@@ -539,7 +545,10 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byType(SnackBar), findsOneWidget);
-            expect(find.text('Micrófono no disponible'), findsOneWidget);
+            expect(
+              find.text(AppStrings.forTesting('es').dictationUnavailableHint),
+              findsOneWidget,
+            );
             expect(fakeSpeech.listenCalled, isFalse);
           } finally {
             debugDefaultTargetPlatformOverride = null;

@@ -632,22 +632,22 @@ void main() {
       testWidgets(
         'cancels dismissal when clicking Keep editing in unsaved dialog',
         (tester) async {
-        await tester.pumpWidget(_buildViaBottomSheet(onAdd: (_) {}));
-        await _openSheet(tester);
+          await tester.pumpWidget(_buildViaBottomSheet(onAdd: (_) {}));
+          await _openSheet(tester);
 
-        await tester.enterText(find.byType(TextField).first, 'Omeprazol');
-        await tester.pump();
+          await tester.enterText(find.byType(TextField).first, 'Omeprazol');
+          await tester.pump();
 
-        await tester.tap(find.byIcon(Icons.close_rounded));
-        await tester.pumpAndSettle();
+          await tester.tap(find.byIcon(Icons.close_rounded));
+          await tester.pumpAndSettle();
 
-        expect(find.byType(AlertDialog), findsOneWidget);
+          expect(find.byType(AlertDialog), findsOneWidget);
 
           await tester.tap(find.text('Seguir editando'));
-        await tester.pumpAndSettle();
+          await tester.pumpAndSettle();
 
-        expect(find.byType(AddMedicationSheet), findsOneWidget);
-        expect(find.byType(AlertDialog), findsNothing);
+          expect(find.byType(AddMedicationSheet), findsOneWidget);
+          expect(find.byType(AlertDialog), findsNothing);
         },
       );
 
@@ -697,4 +697,36 @@ void main() {
       );
     },
   );
+
+  group('Allergy warning in AddMedicationSheet', () {
+    testWidgets('muestra los alérgenos de medicamento cuando existen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _LocaleWrapper(
+          locale: 'es',
+          child: MaterialApp(
+            home: Scaffold(
+              body: AddMedicationSheet(
+                onAdd: (_) {},
+                allergies: [
+                  AllergyInfo(
+                    category: '01',
+                    allergen: 'Penicilina',
+                    reaction: 'Anafilaxia',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Alergias a medicamentos: Penicilina — Anafilaxia'),
+        findsOneWidget,
+      );
+    });
+  });
 }

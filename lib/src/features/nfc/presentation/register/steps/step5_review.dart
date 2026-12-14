@@ -112,7 +112,7 @@ class _Step5State extends State<Step5Review> {
           'F': s.sexFemale,
           'I': s.sexIndeterminate,
         }[d.biologicalSex] ??
-        d.biologicalSex;
+        d.biologicalSex ?? '—';
 
     final zoneLabel = d.zone == '02' ? s.zoneRural : s.zoneUrban;
 
@@ -211,7 +211,10 @@ class _Step5State extends State<Step5Review> {
                     _formatDob(d.dob, isEs),
                   ),
                   _kv(isEs ? 'Sexo' : 'Sex', sexLabel),
-                  _kv(s.nationality, d.nationalityName ?? d.nationalityCode),
+                  _kv(
+                    s.nationality,
+                    d.nationalityName ?? d.nationalityCode ?? '—',
+                  ),
                   if (d.bloodType != null) _kv(s.bloodType, d.bloodType!),
                   // Step 3 keeps it only for 6 to 59 months, so it always
                   // has a level here.

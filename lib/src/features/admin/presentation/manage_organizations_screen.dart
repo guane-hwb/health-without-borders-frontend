@@ -9,7 +9,6 @@ import '../../../core/i18n/app_strings.dart';
 import '../../../shared/widgets/hwb_async_state_view.dart';
 import '../../../shared/widgets/hwb_detail_row.dart';
 import '../../../shared/widgets/hwb_screen_header.dart';
-import '../../../shared/widgets/screen_bottom_handle.dart';
 import '../../auth/data/user_repository.dart';
 
 class ManageOrganizationsScreen extends StatefulWidget {
@@ -118,12 +117,6 @@ class _ManageOrganizationsScreenState extends State<ManageOrganizationsScreen> {
                 HwbScreenHeader(title: s.manageOrgsScreenTitle),
                 Expanded(child: _buildBody()),
               ],
-            ),
-            const Positioned(
-              left: 116,
-              right: 116,
-              bottom: 14,
-              child: ScreenBottomHandle(),
             ),
           ],
         ),

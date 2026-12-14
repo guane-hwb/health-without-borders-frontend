@@ -216,6 +216,16 @@ void main() {
       expect(d.addressCity, 'Medellín');
       expect(d.addressState, 'Antioquia');
     });
+
+    test('biologicalSex null por defecto', () {
+      expect(RegisterDraft().biologicalSex, isNull);
+    });
+
+    test('nationalityCode y nationalityName null por defecto', () {
+      final d = RegisterDraft();
+      expect(d.nationalityCode, isNull);
+      expect(d.nationalityName, isNull);
+    });
   });
 
   group('Mapas locales – ramas isEs', () {

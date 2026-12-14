@@ -19,7 +19,7 @@ Use the quick filter buttons to choose the time window:
 
 - **All** — all available data.
 - **This month** — the current month to date.
-- **Last 20 days** — a rolling recent window.
+- **Last 30 days** — a rolling recent window.
 - **Custom** — opens a calendar where you select a specific date range.
 
 The figures and trends update to match the selected period, comparing it against the previous one where applicable.
