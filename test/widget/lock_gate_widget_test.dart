@@ -411,6 +411,28 @@ void main() {
         expect(find.byType(LoginScreen), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'al abrir LockScreen con >= 5 intentos fallidos previos, redirige al login y cierra sesión',
+      (tester) async {
+        auth.lockFailures = 5;
+
+        await tester.pumpWidget(_LockedApp(auth: auth));
+        auth.setLocalLocked(true);
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        expect(auth.logouts, 1);
+        expect(find.byType(LockScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(
+          tester
+              .widget<LoginScreen>(find.byType(LoginScreen))
+              .showSessionExpired,
+          isTrue,
+        );
+      },
+    );
   });
 
   group('LockController — ciclo de vida de la aplicación', () {

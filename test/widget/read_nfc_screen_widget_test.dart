@@ -23,6 +23,7 @@ import 'package:health_without_borders_frontend/src/features/auth/domain/user_se
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/read_nfc_screen.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/presentation/loss_of_wristband_screen.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/patient_profile_screen.dart';
 
 // ---------------------------------------------------------------------------
@@ -161,6 +162,16 @@ class FakePatientRepository implements PatientRepository {
     required String lastName,
     String? guardianName,
   }) => throw UnimplementedError();
+}
+
+class _Repo422 extends FakePatientRepository {
+  @override
+  Future<PatientFullRecord> scanDevice(
+    String deviceUid, {
+    String? guardianDeviceUid,
+  }) async {
+    throw ApiException('Unprocessable entity', statusCode: 422);
+  }
 }
 
 class FakeAuthRepository extends AuthRepository {
@@ -2317,6 +2328,264 @@ void main() {
       },
     );
   });
+
+  group('ReadNfcScreen — ramas residuales de paso 2 en línea y controles UI', () {
+    testWidgets(
+      'acceso de emergencia en paso 2 en línea registra reason online_emergency y abre perfil',
+      (tester) async {
+        fakeAuth.nfcKey = 'secret-key';
+        fakeRepo.throw403ForGuardian = true;
+        ReadNfcScreen.overrideReadHwbChip =
+            ({required String alertMessage}) async => HwbChipReadResult(
+              uid: 'HWB-MENOR-ONLINE',
+              kind: HwbChipKind.triage,
+              triage: makeTriage(minor: true),
+            );
+
+        await tester.pumpWidget(
+          _buildTestableWidget(
+            child: const ReadNfcScreen(),
+            repo: fakeRepo,
+            authRepo: fakeAuth,
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byIcon(Icons.nfc));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Acceso de emergencia'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockDb.logEmergencyAccess(
+            patientUid: 'HWB-MENOR-ONLINE',
+            patientName: 'Ana Gómez',
+            userId: any(named: 'userId'),
+            ownerUserId: any(named: 'ownerUserId'),
+            organizationId: any(named: 'organizationId'),
+            reason: 'online_emergency',
+          ),
+        ).called(1);
+        expect(find.byType(PatientProfileScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'paso 2: alterna panel manual, navega a LossOfWristbandScreen y desapila en offline gate',
+      (tester) async {
+        ReadNfcScreen.debugExpandManualPanelOverride = false;
+        fakeAuth.nfcKey = 'secret-key';
+        fakeRepo.throw403ForGuardian = true;
+        ReadNfcScreen.overrideReadHwbChip =
+            ({required String alertMessage}) async => HwbChipReadResult(
+              uid: 'HWB-MENOR-NAV',
+              kind: HwbChipKind.triage,
+              triage: makeTriage(minor: true),
+            );
+
+        await tester.pumpWidget(
+          _buildTestableWidget(
+            child: const ReadNfcScreen(),
+            repo: fakeRepo,
+            authRepo: fakeAuth,
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.byIcon(Icons.nfc));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Código del dispositivo del cuidador'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsOneWidget);
+
+        await tester.tap(find.text('Código del dispositivo del cuidador'));
+        await tester.pumpAndSettle();
+        expect(find.byType(TextField), findsNothing);
+
+        await tester.tap(
+          find.text(
+            '¿El acudiente no tiene su dispositivo NFC? Buscar paciente',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(LossOfWristbandScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'cubre NfcNotAvailable en paso 2, error genérico en _submitGuardian, loader en paso 2 y back en offline gate',
+      (tester) async {
+        fakeRepo.throw403ForGuardian = true;
+        await tester.pumpWidget(
+          _buildTestableWidget(
+            child: const ReadNfcScreen(),
+            repo: fakeRepo,
+            authRepo: fakeAuth,
+          ),
+        );
+        await tester.pump();
+        await _advanceToStep2(tester);
+
+        NfcService.overrideReadDeviceUid = () async =>
+            throw NfcNotAvailableException();
+        await tester.tap(find.byIcon(Icons.nfc));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('NFC no disponible. Use el campo manual debajo.'),
+          findsOneWidget,
+        );
+
+        final searchLink = find.text(
+          '¿El acudiente no tiene su dispositivo NFC? Buscar paciente',
+        );
+        await tester.ensureVisible(searchLink);
+        await tester.tap(searchLink);
+        await tester.pumpAndSettle();
+        expect(find.byType(LossOfWristbandScreen), findsOneWidget);
+
+        Navigator.of(tester.element(find.byType(LossOfWristbandScreen))).pop();
+        await tester.pumpAndSettle();
+
+        fakeRepo.shouldDelay = true;
+        fakeRepo.throwNonApiError = true;
+        await tester.enterText(find.byType(TextField), 'HWB-GUARD-ERR');
+        await tester.tap(find.byType(OutlinedButton));
+        await tester.pump();
+        await tester.tap(find.text('Continuar'));
+        await tester.pump(const Duration(milliseconds: 10));
+
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No se pudo consultar el paciente. Intente de nuevo.'),
+          findsOneWidget,
+        );
+
+        await reachOfflineGate(
+          tester,
+          triage: makeTriage(minor: true),
+          overHome: true,
+        );
+        await tester.tap(find.byIcon(Icons.arrow_back));
+        await tester.pumpAndSettle();
+        expect(find.byType(ReadNfcScreen), findsNothing);
+      },
+    );
+  });
+
+  group(
+    'ReadNfcScreen — Flujo manual de cuidador, diálogo de motivo y estados de escucha',
+    () {
+      testWidgets(
+        'registra usuario autenticado en acceso de emergencia en línea y en ingreso manual de cuidador, y permite cancelar el diálogo',
+        (tester) async {
+          fakeAuth.mockUser = _TestUserSession();
+          fakeAuth.nfcKey = 'secret-key';
+          fakeRepo.throw403ForGuardian = true;
+          ReadNfcScreen.overrideReadHwbChip =
+              ({required String alertMessage}) async => HwbChipReadResult(
+                uid: 'HWB-MENOR-AUTH',
+                kind: HwbChipKind.triage,
+                triage: makeTriage(minor: true),
+              );
+
+          await tester.pumpWidget(
+            _buildTestableWidget(
+              child: const ReadNfcScreen(),
+              repo: fakeRepo,
+              authRepo: fakeAuth,
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.byIcon(Icons.nfc));
+          await tester.pumpAndSettle();
+
+          await tester.enterText(find.byType(TextField), 'HWB-GUARD-CANCEL');
+          await tester.tap(find.byType(OutlinedButton));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Cancelar'));
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsNothing);
+
+          fakeRepo.throwGuardianError = true;
+          await tester.tap(find.byType(OutlinedButton));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Continuar'));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockDb.logEmergencyAccess(
+              patientUid: 'HWB-MENOR-AUTH',
+              userId: 'capture-test-user',
+              ownerUserId: 'capture-test-user',
+              organizationId: 'capture-test-organization',
+              reason: 'manual_guardian_uid: nfc_unavailable',
+            ),
+          ).called(1);
+
+          await tester.tap(find.text('Acceso de emergencia'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Continuar'));
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockDb.logEmergencyAccess(
+              patientUid: 'HWB-MENOR-AUTH',
+              patientName: 'Ana Gómez',
+              userId: 'capture-test-user',
+              ownerUserId: 'capture-test-user',
+              organizationId: 'capture-test-organization',
+              reason: 'online_emergency',
+            ),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'muestra error genérico ante ApiException 422 y permite cancelar escaneo de cuidador sin conexión',
+        (tester) async {
+          await tester.pumpWidget(
+            _buildTestableWidget(
+              child: const ReadNfcScreen(),
+              repo: _Repo422(),
+              authRepo: fakeAuth,
+            ),
+          );
+          await tester.pump();
+
+          await tester.enterText(find.byType(TextField), 'HWB-422-TEST');
+          await tester.tap(find.byType(OutlinedButton));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppStrings.forTesting('es').nfcApiGenericError),
+            findsOneWidget,
+          );
+
+          await reachOfflineGate(tester, triage: makeTriage(minor: true));
+
+          final completer = Completer<HwbChipReadResult>();
+          ReadNfcScreen.overrideReadHwbChip =
+              ({required String alertMessage}) => completer.future;
+
+          await tester.tap(find.byIcon(Icons.nfc));
+          await tester.pump();
+
+          expect(find.text('Cancelar'), findsOneWidget);
+          await tester.tap(find.text('Cancelar'));
+          await tester.pump();
+          expect(find.text('Cancelar'), findsNothing);
+        },
+      );
+    },
+  );
 }
 
 /// Like `reachOfflineGate`, with the devices in [retired] retired and,

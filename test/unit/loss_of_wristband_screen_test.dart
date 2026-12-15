@@ -1,7 +1,34 @@
 // test/unit/loss_of_wristband_screen_test.dart
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import 'package:health_without_borders_frontend/src/core/di/app_scope.dart';
 import 'package:health_without_borders_frontend/src/core/i18n/app_strings.dart';
+import 'package:health_without_borders_frontend/src/core/network/api_client.dart';
+import 'package:health_without_borders_frontend/src/core/network/reachability.dart';
+import 'package:health_without_borders_frontend/src/core/storage/local_database.dart';
+import 'package:health_without_borders_frontend/src/core/sync/sync_engine.dart';
+import 'package:health_without_borders_frontend/src/features/admin/data/stats_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/data/auth_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/data/user_repository.dart';
+import 'package:health_without_borders_frontend/src/features/auth/domain/user_session.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/presentation/loss_of_wristband_screen.dart';
+
+class _MockAuthRepository extends Mock implements AuthRepository {}
+
+class _MockUserRepository extends Mock implements UserRepository {}
+
+class _MockPatientRepository extends Mock implements PatientRepository {}
+
+class _MockLocalDatabase extends Mock implements LocalDatabase {}
+
+class _MockSyncEngine extends Mock implements SyncEngine {}
+
+class _MockReachability extends Mock implements Reachability {}
 
 String formatDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -614,6 +641,244 @@ void main() {
         final es = AppStrings.forTesting('es').searchNoMatch;
         final en = AppStrings.forTesting('en').searchNoMatch;
         expect(es, isNot(equals(en)));
+      },
+    );
+  });
+
+  group('LossOfWristbandScreen Widget — Acceso excepcional a menor', () {
+    Widget buildScreen({
+      required _MockAuthRepository auth,
+      required _MockPatientRepository patientRepo,
+      required _MockLocalDatabase localDb,
+      required _MockSyncEngine sync,
+      required _MockReachability reach,
+      String locale = 'es',
+    }) {
+      return AppScope(
+        authRepository: auth,
+        userRepository: _MockUserRepository(),
+        patientRepository: patientRepo,
+        localDatabase: localDb,
+        syncEngine: sync,
+        statsRepository: StatsRepository(
+          apiClient: ApiClient(baseUrl: 'http://localhost'),
+          authRepository: auth,
+        ),
+        reachability: reach,
+        child: AppLocale(
+          locale: locale,
+          setLocale: (_) {},
+          child: const MaterialApp(home: LossOfWristbandScreen()),
+        ),
+      );
+    }
+
+    testWidgets(
+      'búsqueda de menor de edad muestra diálogo de acceso excepcional, permite cambiar motivo y continúa',
+      (tester) async {
+        final auth = _MockAuthRepository();
+        final patientRepo = _MockPatientRepository();
+        final localDb = _MockLocalDatabase();
+        final sync = _MockSyncEngine();
+        final reach = _MockReachability();
+
+        when(() => auth.currentUser).thenReturn(null);
+        when(
+          () => auth.sessionNotifier,
+        ).thenReturn(ValueNotifier<UserSession?>(null));
+        when(() => auth.isLocalLocked).thenReturn(ValueNotifier<bool>(false));
+        when(() => auth.sessionExpired).thenReturn(ValueNotifier<bool>(false));
+        when(
+          () => auth.sessionWindowClosed,
+        ).thenReturn(ValueNotifier<bool>(false));
+        when(
+          () => auth.accountInactiveCode,
+        ).thenReturn(ValueNotifier<String?>(null));
+
+        when(() => sync.isOnline).thenReturn(ValueNotifier<bool>(true));
+        when(() => sync.pendingCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.blockedCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.totalCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.savedRecords).thenAnswer((_) => const Stream.empty());
+        when(() => reach.probe()).thenAnswer((_) async => true);
+
+        when(
+          () => localDb.getSyncNotices(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => []);
+        when(() => localDb.getChipStatus(any())).thenAnswer((_) async => null);
+        when(
+          () => localDb.getAllRecords(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => []);
+
+        when(
+          () => patientRepo.searchPatient(
+            documentNumber: any(named: 'documentNumber'),
+            birthDate: any(named: 'birthDate'),
+            firstName: any(named: 'firstName'),
+            lastName: any(named: 'lastName'),
+            guardianName: any(named: 'guardianName'),
+            accessReason: any(named: 'accessReason'),
+          ),
+        ).thenAnswer(
+          (_) async => PatientFullRecord(
+            patientId: 'P-MIN',
+            deviceUid: 'UID-MIN',
+            patientInfo: PatientInfo(
+              identification: PatientIdentification(
+                documentType: 'TI',
+                documentNumber: '123456',
+              ),
+              firstName: 'Sofía',
+              firstLastName: 'Pérez',
+              dob: '${DateTime.now().year - 5}-05-10',
+              biologicalSex: 'F',
+              address: Address(city: 'Bogotá', state: 'DC'),
+            ),
+            guardianInfo: GuardianInfo(
+              name: 'Ana',
+              relationship: 'Madre',
+              phone: '300',
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildScreen(
+            auth: auth,
+            patientRepo: patientRepo,
+            localDb: localDb,
+            sync: sync,
+            reach: reach,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), '123456');
+        await tester.enterText(fields.at(1), 'Sofía');
+        await tester.enterText(fields.at(2), 'Pérez');
+
+        await tester.tap(find.text('YYYY-MM-DD'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byIcon(Icons.search_rounded));
+        await tester.tap(find.byIcon(Icons.search_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
+        verifyNever(
+          () => patientRepo.searchPatient(
+            documentNumber: any(named: 'documentNumber'),
+            birthDate: any(named: 'birthDate'),
+            firstName: any(named: 'firstName'),
+            lastName: any(named: 'lastName'),
+            guardianName: any(named: 'guardianName'),
+            accessReason: any(named: 'accessReason'),
+          ),
+        );
+
+        await tester.tap(find.byIcon(Icons.search_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cuidador ausente'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => patientRepo.searchPatient(
+            documentNumber: '123456',
+            birthDate: any(named: 'birthDate'),
+            firstName: 'Sofía',
+            lastName: 'Pérez',
+            guardianName: null,
+            accessReason: 'guardian_absent',
+          ),
+        ).called(1);
+      },
+    );
+
+    testWidgets(
+      'cubre decremento de edad en _isMinor cuando el cumpleaños aún no llega este año',
+      (tester) async {
+        final auth = _MockAuthRepository();
+        final patientRepo = _MockPatientRepository();
+        final localDb = _MockLocalDatabase();
+        final sync = _MockSyncEngine();
+        final reach = _MockReachability();
+
+        when(() => auth.currentUser).thenReturn(null);
+        when(
+          () => auth.sessionNotifier,
+        ).thenReturn(ValueNotifier<UserSession?>(null));
+        when(() => auth.isLocalLocked).thenReturn(ValueNotifier<bool>(false));
+        when(() => auth.sessionExpired).thenReturn(ValueNotifier<bool>(false));
+        when(
+          () => auth.sessionWindowClosed,
+        ).thenReturn(ValueNotifier<bool>(false));
+        when(
+          () => auth.accountInactiveCode,
+        ).thenReturn(ValueNotifier<String?>(null));
+        when(() => sync.isOnline).thenReturn(ValueNotifier<bool>(true));
+        when(() => sync.pendingCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.blockedCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.totalCount).thenReturn(ValueNotifier<int>(0));
+        when(() => sync.savedRecords).thenAnswer((_) => const Stream.empty());
+        when(() => reach.probe()).thenAnswer((_) async => true);
+        when(
+          () => localDb.getSyncNotices(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => []);
+        when(() => localDb.getChipStatus(any())).thenAnswer((_) async => null);
+        when(
+          () => localDb.getAllRecords(ownerUserId: any(named: 'ownerUserId')),
+        ).thenAnswer((_) async => []);
+
+        await tester.pumpWidget(
+          buildScreen(
+            auth: auth,
+            patientRepo: patientRepo,
+            localDb: localDb,
+            sync: sync,
+            reach: reach,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), '123456');
+        await tester.enterText(fields.at(1), 'Sofía');
+        await tester.enterText(fields.at(2), 'Pérez');
+
+        final now = DateTime.now();
+        final lateBirthday = (now.month == 12 && now.day == 31)
+            ? DateTime(now.year - 17, 1, 1)
+            : DateTime(now.year - 18, 12, 31);
+        final usDate =
+            '${lateBirthday.month.toString().padLeft(2, '0')}/'
+            '${lateBirthday.day.toString().padLeft(2, '0')}/'
+            '${lateBirthday.year}';
+
+        await tester.tap(find.text('YYYY-MM-DD'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextFormField).last, usDate);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byIcon(Icons.search_rounded));
+        await tester.tap(find.byIcon(Icons.search_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Acceso excepcional a menor'), findsOneWidget);
+        await tester.tap(find.text('Cancelar'));
+        await tester.pumpAndSettle();
       },
     );
   });

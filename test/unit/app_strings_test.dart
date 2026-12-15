@@ -7652,4 +7652,94 @@ void main() {
       expect(en.moreItems(2), isNot(contains('{n}')));
     });
   });
+
+  group('AppStrings - getters y formatAge residuales', () {
+    test(
+      'statsNationalityDistribution, statsComparedTo y patientDeviceNotRead en es y en',
+      () {
+        final es = AppStrings.forTesting('es');
+        final en = AppStrings.forTesting('en');
+
+        expect(
+          es.statsNationalityDistribution,
+          'Distribución por Nacionalidad',
+        );
+        expect(en.statsNationalityDistribution, 'Nationality Distribution');
+
+        expect(
+          es.statsComparedTo('2026-01-01', '2026-01-31'),
+          'Comparado con 2026-01-01 – 2026-01-31',
+        );
+        expect(
+          en.statsComparedTo('2026-01-01', '2026-01-31'),
+          'Compared to 2026-01-01 – 2026-01-31',
+        );
+
+        expect(
+          es.patientDeviceNotRead,
+          'No se ha leído el dispositivo del paciente. Vuelva al paso 1.',
+        );
+        expect(
+          en.patientDeviceNotRead,
+          'Patient device has not been read. Go back to step 1.',
+        );
+      },
+    );
+
+    test('syncNeedsReview singular y plural en es y en', () {
+      final es = AppStrings.forTesting('es');
+      final en = AppStrings.forTesting('en');
+
+      expect(es.syncNeedsReview(1), '1 registro necesita revisión');
+      expect(es.syncNeedsReview(3), '3 registros necesitan revisión');
+      expect(en.syncNeedsReview(1), '1 record needs review');
+      expect(en.syncNeedsReview(3), '3 records need review');
+    });
+
+    test(
+      'formatAge cubre < 24 meses (singular, plural y fecha futura) en es y en',
+      () {
+        final es = AppStrings.forTesting('es');
+        final en = AppStrings.forTesting('en');
+        final now = DateTime(2026, 6, 15);
+
+        expect(es.formatAge(DateTime(2026, 7, 1), now: now), '0 meses');
+        expect(en.formatAge(DateTime(2026, 7, 1), now: now), '0 mos');
+
+        expect(es.formatAge(DateTime(2026, 5, 15), now: now), '1 mes');
+        expect(en.formatAge(DateTime(2026, 5, 15), now: now), '1 mo');
+
+        expect(es.formatAge(DateTime(2025, 12, 20), now: now), '5 meses');
+        expect(en.formatAge(DateTime(2025, 12, 20), now: now), '5 mos');
+
+        expect(es.formatAge(DateTime(2023, 6, 15), now: now), '3 años');
+        expect(en.formatAge(DateTime(2023, 6, 15), now: now), '3 yrs');
+      },
+    );
+
+    test('cubre statsNationalityDistribution y statsComparedTo', () {
+      final es = AppStrings.forTesting('es');
+      final en = AppStrings.forTesting('en');
+
+      expect(es.statsNationalityDistribution, 'Distribución por Nacionalidad');
+      expect(en.statsNationalityDistribution, 'Nationality Distribution');
+      expect(
+        es.statsComparedTo('2026-01-01', '2026-01-31'),
+        'Comparado con 2026-01-01 – 2026-01-31',
+      );
+      expect(
+        en.statsComparedTo('2026-01-01', '2026-01-31'),
+        'Compared to 2026-01-01 – 2026-01-31',
+      );
+    });
+
+    test('cubre cvxCodeOptional, nfcErrorAlreadyPresent y nfcErrorBusy', () {
+      for (final locale in ['es', 'en']) {
+        final s = AppStrings.forTesting(locale);
+        expect(s.cvxCodeOptional, isNotEmpty);
+        expect(s.nfcErrorAlreadyPresent, isNotEmpty);
+        expect(s.nfcErrorBusy, isNotEmpty);
+      }
+    });
+  });
 }

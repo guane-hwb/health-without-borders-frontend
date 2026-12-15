@@ -28,6 +28,8 @@ import 'package:health_without_borders_frontend/src/core/network/reachability.da
 
 class MockLocalDatabase extends Mock implements LocalDatabase {}
 
+class MockSyncEngine extends Mock implements SyncEngine {}
+
 class FakeAuthRepository extends Mock implements AuthRepository {
   FakeAuthRepository({this.currentUser});
 
@@ -377,6 +379,17 @@ void main() {
       expect(find.text('Estadísticas de brigadas'), findsOneWidget);
       expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
     });
+
+    testWidgets(
+      'muestra "Requiere conexión" en Buscar paciente cuando orgAdmin está offline',
+      (tester) async {
+        final user = _session(UserRole.orgAdmin);
+        await tester.pumpWidget(_wrapHome(user: user, isOnline: false));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Requiere conexión'), findsOneWidget);
+      },
+    );
   });
 
   group('HomeScreen — body clínico', () {
@@ -1518,6 +1531,87 @@ void main() {
 
         expect(mockAuth.clearSessionCalled, isTrue);
       });
+
+      testWidgets(
+        'en modo web con registros pendientes muestra banner amarillo de advertencia en _SyncCard',
+        (tester) async {
+          when(
+            () => mockDb.getRetryablePendingCount(
+              ownerUserId: any(named: 'ownerUserId'),
+            ),
+          ).thenAnswer((_) async => 2);
+          when(
+            () =>
+                mockDb.getBlockedCount(ownerUserId: any(named: 'ownerUserId')),
+          ).thenAnswer((_) async => 1);
+
+          await tester.pumpWidget(_wrapHome(user: _session(UserRole.doctor)));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(
+              'Hay 3 cambio(s) sin enviar: no cierre esta pestaña hasta sincronizar.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'en modo web confirmLogout tolera fallo en syncAll() antes de abrir el diálogo',
+        (tester) async {
+          final failingSync = MockSyncEngine();
+          when(
+            () => failingSync.isOnline,
+          ).thenReturn(ValueNotifier<bool>(true));
+          when(
+            () => failingSync.pendingCount,
+          ).thenReturn(ValueNotifier<int>(0));
+          when(
+            () => failingSync.blockedCount,
+          ).thenReturn(ValueNotifier<int>(0));
+          when(
+            () => failingSync.syncAll(),
+          ).thenThrow(Exception('syncAll fail'));
+
+          final apiClient = ApiClient(baseUrl: 'https://example.com');
+          final patientRepo = PatientRepository(
+            apiClient: apiClient,
+            authRepository: mockAuth,
+          );
+          mockAuth.currentUser = _session(UserRole.doctor);
+
+          await tester.pumpWidget(
+            AppLocale(
+              locale: 'es',
+              setLocale: (_) {},
+              child: AppScope(
+                authRepository: mockAuth,
+                userRepository: UserRepository(
+                  apiClient: apiClient,
+                  authRepository: mockAuth,
+                ),
+                patientRepository: patientRepo,
+                localDatabase: mockDb,
+                syncEngine: failingSync,
+                statsRepository: StatsRepository(
+                  apiClient: ApiClient(baseUrl: 'http://localhost'),
+                  authRepository: mockAuth,
+                ),
+                reachability: Reachability(baseUrl: 'http://localhost'),
+                child: const MaterialApp(home: HomeScreen()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tapLogout(tester);
+
+          expect(find.byType(AlertDialog), findsOneWidget);
+          verify(() => failingSync.syncAll()).called(1);
+        },
+      );
     });
   });
 
