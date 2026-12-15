@@ -2657,4 +2657,115 @@ void main() {
       },
     );
   });
+
+  group('SyncEngine — ramas residuales de telemetría y logs de emergencia', () {
+    test(
+      'captura error si markNfcKeyVersionsSynced falla tras reportar',
+      () async {
+        when(() => localDb.pendingNfcKeyVersions()).thenAnswer(
+          (_) async => [
+            <String, Object?>{
+              'device_uid': 'uid-err',
+              'device_role': 'patient',
+              'key_version': 1,
+              'had_header': 1,
+              'observed_at': '2026-09-08T10:00:00.000Z',
+            },
+          ],
+        );
+        when(
+          () => localDb.markNfcKeyVersionsSynced(any()),
+        ).thenThrow(Exception('Error marcando versiones sincronizadas'));
+
+        await expectLater(engine.syncAll(), completes);
+      },
+    );
+
+    test(
+      'aborta el lote de logs de emergencia ante ApiException != 422 (ej. 500)',
+      () async {
+        final pendingLogs = [
+          <String, Object?>{'id': 501, 'patient_uid': '04:E1', 'reason': 'ok'},
+        ];
+        final serverError = buildApiException(500, 'Server error');
+
+        when(
+          () => localDb.pendingEmergencyAccessLogs(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => pendingLogs);
+        when(
+          () => patientRepo.reportEmergencyAccess(any()),
+        ).thenThrow(serverError);
+
+        await expectLater(engine.syncAll(), completes);
+        verifyNever(() => localDb.markEmergencyLogsSynced(any()));
+        verifyNever(() => localDb.markEmergencyLogsInvalid(any()));
+      },
+    );
+
+    test(
+      'aborta el reintento individual de logs de emergencia ante ApiException != 422',
+      () async {
+        final pendingLogs = [
+          <String, Object?>{'id': 601, 'patient_uid': '04:E1', 'reason': 'ok'},
+          <String, Object?>{'id': 602, 'patient_uid': '04:E2', 'reason': 'ok'},
+        ];
+        final batch422 = buildApiException(422, 'batch validation error');
+
+        when(
+          () => localDb.pendingEmergencyAccessLogs(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => pendingLogs);
+
+        var callCount = 0;
+        when(() => patientRepo.reportEmergencyAccess(any())).thenAnswer((
+          _,
+        ) async {
+          callCount++;
+          if (callCount == 1) {
+            throw batch422;
+          }
+          throw Exception('Error de transporte individual');
+        });
+
+        await expectLater(engine.syncAll(), completes);
+        verify(() => patientRepo.reportEmergencyAccess(any())).called(2);
+        verifyNever(() => localDb.markEmergencyLogsSynced(any()));
+        verifyNever(() => localDb.markEmergencyLogsInvalid(any()));
+      },
+    );
+
+    test(
+      'aborta el reintento individual de logs de emergencia ante ApiException 500',
+      () async {
+        final pendingLogs = [
+          <String, Object?>{'id': 701, 'patient_uid': '04:E1', 'reason': 'ok'},
+        ];
+        final batch422 = buildApiException(422, 'batch validation error');
+        final individual500 = buildApiException(500, 'individual server error');
+
+        when(
+          () => localDb.pendingEmergencyAccessLogs(
+            ownerUserId: any(named: 'ownerUserId'),
+          ),
+        ).thenAnswer((_) async => pendingLogs);
+
+        var callCount = 0;
+        when(() => patientRepo.reportEmergencyAccess(any())).thenAnswer((
+          _,
+        ) async {
+          callCount++;
+          if (callCount == 1) {
+            throw batch422;
+          }
+          throw individual500;
+        });
+
+        await expectLater(engine.syncAll(), completes);
+        verify(() => patientRepo.reportEmergencyAccess(any())).called(2);
+      },
+    );
+  });
 }

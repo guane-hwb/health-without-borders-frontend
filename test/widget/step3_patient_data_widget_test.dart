@@ -718,6 +718,33 @@ void main() {
       expect(continued, isTrue);
       expect(draft.deviceUid, equals('P-UID-999'));
     });
+
+    testWidgets(
+      'abre DatePicker con draft.dob null usando DateTime.now() por defecto',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final draft = RegisterDraft();
+        await tester.pumpWidget(
+          _wrap(
+            Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.calendar_today_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DatePickerDialog), findsOneWidget);
+
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+
+        expect(draft.dob, isNotNull);
+      },
+    );
   });
 
   group(
@@ -1391,4 +1418,152 @@ void main() {
       },
     );
   });
+
+  group(
+    'Step3PatientData — circunferencia braquial (MUAC) e identidad de género',
+    () {
+      testWidgets(
+        'muestra campo MUAC entre 6 y 59 meses, valida fuera de rango, actualiza riesgo al escribir y guarda valor válido',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 3500);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final now = DateTime.now();
+          final infantDob = DateTime(now.year - 2, now.month, 15);
+          var continued = false;
+
+          final draft = RegisterDraft()
+            ..dob = infantDob
+            ..biologicalSex = 'F'
+            ..nationalityCode = 'COL';
+
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(
+                draft: draft,
+                onBack: () {},
+                onContinue: () => continued = true,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final es = AppStrings.forTesting('es');
+          final textFields = find.byType(TextField);
+          await tester.enterText(textFields.at(0), 'P-UID-MUAC');
+          await tester.enterText(textFields.at(1), '1098765432');
+          await tester.enterText(textFields.at(2), 'Lucía');
+          await tester.enterText(textFields.at(4), 'Mendoza');
+
+          final allFields = tester
+              .widgetList<TextField>(find.byType(TextField))
+              .toList();
+          for (var i = 0; i < allFields.length; i++) {
+            final hint = allFields[i].decoration?.hintText ?? '';
+            if (hint.contains('Riohacha') || hint.contains('ej: Riohacha')) {
+              await tester.enterText(textFields.at(i), 'Riohacha');
+            } else if (hint.contains('La Guajira') ||
+                hint.contains('ej: La Guajira')) {
+              await tester.enterText(textFields.at(i), 'La Guajira');
+            }
+          }
+
+          final muacField = find.byKey(const ValueKey('register_muac_field'));
+          expect(muacField, findsOneWidget);
+
+          await tester.enterText(muacField, '3.0');
+          await tester.pumpAndSettle();
+
+          await _reveal(tester, _continueButton);
+          await tester.tap(_continueButton);
+          await tester.pumpAndSettle();
+
+          expect(continued, isFalse);
+          expect(find.text(es.muacRangeError), findsWidgets);
+
+          await tester.enterText(muacField, '11.2');
+          await tester.pumpAndSettle();
+
+          expect(find.text(es.muacRangeError), findsNothing);
+
+          await _reveal(tester, _continueButton);
+          await tester.tap(_continueButton);
+          await tester.pumpAndSettle();
+
+          expect(continued, isTrue);
+          expect(draft.muac, 11.2);
+        },
+      );
+
+      testWidgets(
+        'seleccionar una opción en Identidad de género actualiza draft.genderIdentity',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 3500);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final draft = RegisterDraft();
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final genderInkWell = find.ancestor(
+            of: find.text('No declara'),
+            matching: find.byType(InkWell),
+          );
+          expect(genderInkWell, findsOneWidget);
+
+          await tester.ensureVisible(genderInkWell);
+          await tester.pumpAndSettle();
+          await tester.tap(genderInkWell);
+          await tester.pumpAndSettle();
+
+          final option = find.widgetWithText(MenuItemButton, 'Transgénero');
+          expect(option, findsOneWidget);
+          await tester.tap(option);
+          await tester.pumpAndSettle();
+
+          expect(draft.genderIdentity, '03');
+        },
+      );
+
+      testWidgets(
+        'seleccionar una opción en Etnia actualiza draft.ethnicity y muestra el campo de comunidad étnica',
+        (tester) async {
+          tester.view.physicalSize = const Size(800, 3500);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final draft = RegisterDraft();
+          await tester.pumpWidget(
+            _wrap(
+              Step3PatientData(draft: draft, onBack: () {}, onContinue: () {}),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final ethnicityTrigger = find.text('Ninguno').first;
+          await tester.ensureVisible(ethnicityTrigger);
+          await tester.pumpAndSettle();
+          await tester.tap(ethnicityTrigger);
+          await tester.pumpAndSettle();
+
+          final indigenousOption = find.widgetWithText(
+            MenuItemButton,
+            'Indígena',
+          );
+          expect(indigenousOption, findsOneWidget);
+          await tester.tap(indigenousOption);
+          await tester.pumpAndSettle();
+
+          expect(draft.ethnicity, '1');
+          expect(find.text('Comunidad étnica'), findsOneWidget);
+        },
+      );
+    },
+  );
 }

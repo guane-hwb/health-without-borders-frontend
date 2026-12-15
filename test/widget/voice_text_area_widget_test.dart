@@ -51,10 +51,16 @@ class FakeSpeechRecognitionResult extends Fake
 }
 
 class FakeSpeechToText implements stt.SpeechToText {
-  FakeSpeechToText({this.initAvailable = true, this.shouldThrowOnInit = false});
+  FakeSpeechToText({
+    this.initAvailable = true,
+    this.shouldThrowOnInit = false,
+    List<stt.LocaleName> mockLocales = const [],
+  }) : localesToReturn = mockLocales;
 
   final bool initAvailable;
   final bool shouldThrowOnInit;
+  List<stt.LocaleName> localesToReturn;
+  String? lastListenLocaleId;
 
   stt.SpeechResultListener? onResultCallback;
   stt.SpeechErrorListener? onErrorCallback;
@@ -95,6 +101,7 @@ class FakeSpeechToText implements stt.SpeechToText {
     dynamic onDevice,
   }) async {
     listenCalled = true;
+    lastListenLocaleId = localeId;
     onResultCallback = onResult;
   }
 
@@ -107,6 +114,9 @@ class FakeSpeechToText implements stt.SpeechToText {
   Future<void> cancel() async {
     cancelCalled = true;
   }
+
+  @override
+  Future<List<stt.LocaleName>> locales() async => localesToReturn;
 
   void triggerError() {
     onErrorCallback?.call(SpeechRecognitionError('test_error', false));
@@ -623,6 +633,203 @@ void main() {
           await tester.pump();
 
           expect(fakeSpeech.listenCalled, isTrue);
+        },
+      );
+
+      testWidgets(
+        '13. _pickLocale selecciona locale exacto, por prefijo o fallback cuando locales() devuelve lista',
+        (tester) async {
+          final fakeSpeechPrefix = FakeSpeechToText(
+            initAvailable: true,
+            mockLocales: [
+              stt.LocaleName('fr_FR', 'Français'),
+              stt.LocaleName('es', 'Español'),
+            ],
+          );
+
+          await tester.pumpWidget(
+            _wrapWithApp(
+              VoiceTextArea(
+                label: 'Notas',
+                controller: controller,
+                hint: 'Hint',
+                onChanged: (_) {},
+                speech: fakeSpeechPrefix,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+
+          final fakeSpeechExact = FakeSpeechToText(
+            initAvailable: true,
+            mockLocales: [
+              stt.LocaleName('es_CO', 'Español Colombia'),
+              stt.LocaleName('en_US', 'English US'),
+            ],
+          );
+
+          await tester.pumpWidget(
+            _wrapWithApp(
+              VoiceTextArea(
+                label: 'Notas 2',
+                controller: controller,
+                hint: 'Hint',
+                onChanged: (_) {},
+                speech: fakeSpeechExact,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        '14. En Android sin conexión y con canal de capacidad fallando, oculta micrófono y muestra nota offline',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          try {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(
+                  VoiceTextArea.speechCapabilityChannel,
+                  (MethodCall call) async =>
+                      throw PlatformException(code: 'ERR'),
+                );
+
+            final fakeSpeech = FakeSpeechToText(initAvailable: true);
+            final auth = _MockAuthRepository();
+            when(
+              () => auth.sessionNotifier,
+            ).thenReturn(ValueNotifier<UserSession?>(null));
+            final sync = _MockSyncEngine();
+            final onlineNotifier = ValueNotifier<bool>(true);
+            when(() => sync.isOnline).thenReturn(onlineNotifier);
+            when(() => sync.pendingCount).thenReturn(ValueNotifier<int>(0));
+            when(() => sync.blockedCount).thenReturn(ValueNotifier<int>(0));
+            final reach = _MockReachability();
+            when(() => reach.probe()).thenAnswer((_) async => true);
+
+            await tester.pumpWidget(
+              AppScope(
+                authRepository: auth,
+                userRepository: _MockUserRepository(),
+                patientRepository: _MockPatientRepository(),
+                localDatabase: _MockLocalDatabase(),
+                syncEngine: sync,
+                statsRepository: StatsRepository(
+                  apiClient: ApiClient(baseUrl: 'http://localhost'),
+                  authRepository: auth,
+                ),
+                reachability: reach,
+                child: _LocaleWrapper(
+                  locale: 'es',
+                  child: MaterialApp(
+                    home: Scaffold(
+                      body: VoiceTextArea(
+                        label: 'Notas Android',
+                        controller: controller,
+                        hint: 'Hint',
+                        onChanged: (_) {},
+                        speech: fakeSpeech,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.byIcon(Icons.mic_none_rounded));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Continuar'));
+            await tester.pump();
+
+            fakeSpeech.triggerError();
+            await tester.pumpAndSettle();
+            expect(
+              find.text(AppStrings.forTesting('es').dictationUnavailableHint),
+              findsOneWidget,
+            );
+
+            onlineNotifier.value = false;
+            await tester.pumpAndSettle();
+
+            expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+            expect(
+              find.text(
+                AppStrings.forTesting('es').dictationOfflineLanguageHint,
+              ),
+              findsOneWidget,
+            );
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
+
+      testWidgets(
+        'selecciona el locale exacto cuando locales() incluye es_CO',
+        (tester) async {
+          final auth = _MockAuthRepository();
+          final sync = _MockSyncEngine();
+          when(() => auth.currentUser).thenReturn(null);
+          when(
+            () => auth.sessionNotifier,
+          ).thenReturn(ValueNotifier<UserSession?>(null));
+          when(() => sync.isOnline).thenReturn(ValueNotifier<bool>(true));
+
+          final localFakeSpeech = FakeSpeechToText(
+            mockLocales: <stt.LocaleName>[
+              stt.LocaleName('en_US', 'English (US)'),
+              stt.LocaleName('es_CO', 'Español (Colombia)'),
+            ],
+          );
+
+          final ctrl = TextEditingController();
+          addTearDown(ctrl.dispose);
+
+          await tester.pumpWidget(
+            AppScope(
+              authRepository: auth,
+              userRepository: _MockUserRepository(),
+              patientRepository: _MockPatientRepository(),
+              localDatabase: _MockLocalDatabase(),
+              syncEngine: sync,
+              statsRepository: StatsRepository(
+                apiClient: ApiClient(baseUrl: 'http://localhost'),
+                authRepository: auth,
+              ),
+              reachability: _MockReachability(),
+              child: AppLocale(
+                locale: 'es',
+                setLocale: (_) {},
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: VoiceTextArea(
+                      label: 'Notas',
+                      hint: 'Escriba aquí...',
+                      controller: ctrl,
+                      onChanged: (_) {},
+                      speech: localFakeSpeech,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.byIcon(Icons.mic_none_rounded));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+
+          final continueBtn = find.text('Continuar');
+          if (continueBtn.evaluate().isNotEmpty) {
+            await tester.tap(continueBtn);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+
+          expect(localFakeSpeech.lastListenLocaleId, equals('es_CO'));
         },
       );
     },

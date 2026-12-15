@@ -4718,6 +4718,47 @@ void main() {
         completes,
       );
     });
+
+    test(
+      'clearAll(ownerUserId) en nativo limpia pacientes, avisos, logs y llaves sincronizadas del usuario',
+      () async {
+        await localDb.savePatient(
+          _buildRecord(patientId: 'nat-own-1'),
+          ownerUserId: 'u1',
+        );
+        await localDb.savePatient(
+          _buildRecord(patientId: 'nat-own-2'),
+          ownerUserId: 'u2',
+        );
+        await localDb.addSyncNotice(
+          patientId: 'nat-own-1',
+          patientName: 'Ana Pérez',
+          codes: const <String>['E1'],
+          ownerUserId: 'u1',
+        );
+        await localDb.logEmergencyAccess(
+          patientUid: '04:NAT1',
+          ownerUserId: 'u1',
+        );
+        final logs = await localDb.pendingEmergencyAccessLogs(
+          ownerUserId: 'u1',
+        );
+        await localDb.markEmergencyLogsSynced(<int>[logs.single['id'] as int]);
+        await localDb.recordNfcKeyVersion(
+          deviceUid: 'uid-nat-sync',
+          deviceRole: 'patient',
+          keyVersion: 1,
+        );
+        await localDb.markNfcKeyVersionsSynced(<String>['uid-nat-sync']);
+
+        await localDb.clearAll(ownerUserId: 'u1');
+
+        expect(await localDb.getAllRecords(ownerUserId: 'u1'), isEmpty);
+        expect(await localDb.getAllRecords(ownerUserId: 'u2'), hasLength(1));
+        expect(await localDb.getSyncNotices(ownerUserId: 'u1'), isEmpty);
+        expect(await localDb.pendingNfcKeyVersions(), isEmpty);
+      },
+    );
   });
 
   group('Cobertura adicional — Web', () {
@@ -4957,6 +4998,206 @@ void main() {
       );
     },
   );
+
+  group('clearAll(ownerUserId) nativo y LocalPatientEntry', () {
+    test(
+      'clearAll(ownerUserId) nativo ejecuta las 4 eliminaciones por usuario',
+      () async {
+        final nativeDb = LocalDatabase.instance;
+        await nativeDb.clearAll();
+
+        await nativeDb.savePatient(
+          _buildRecord(patientId: 'cov-clear-1'),
+          ownerUserId: 'owner-target',
+        );
+        await nativeDb.addSyncNotice(
+          patientId: 'cov-clear-1',
+          patientName: 'Ana Gómez',
+          codes: const <String>['E1'],
+          ownerUserId: 'owner-target',
+        );
+        await nativeDb.logEmergencyAccess(
+          patientUid: '04:COV1',
+          ownerUserId: 'owner-target',
+        );
+        final logs = await nativeDb.pendingEmergencyAccessLogs(
+          ownerUserId: 'owner-target',
+        );
+        await nativeDb.markEmergencyLogsSynced(<int>[logs.single['id'] as int]);
+
+        await nativeDb.clearAll(ownerUserId: 'owner-target');
+
+        expect(
+          await nativeDb.getAllRecords(ownerUserId: 'owner-target'),
+          isEmpty,
+        );
+        expect(
+          await nativeDb.getSyncNotices(ownerUserId: 'owner-target'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'LocalPatientEntry.toPatientRecord y maskedName cubren todas sus ramas',
+      () {
+        final emptyEntry = LocalPatientEntry(
+          patientId: 'e-1',
+          deviceUid: 'u-1',
+          patientName: 'Mononym',
+          recordJson: '',
+          isSynced: false,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        );
+        expect(emptyEntry.toPatientRecord(), isNull);
+        expect(emptyEntry.maskedName, equals('Mononym'));
+
+        final malformedEntry = LocalPatientEntry(
+          patientId: 'e-2',
+          deviceUid: 'u-2',
+          patientName: 'Ana María García',
+          recordJson: '{bad-json',
+          isSynced: false,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        );
+        expect(malformedEntry.toPatientRecord(), isNull);
+        expect(malformedEntry.maskedName, equals('Ana M.'));
+
+        final validJson = jsonEncode(_buildRecord(patientId: 'e-3').toJson());
+        final validEntry = LocalPatientEntry(
+          patientId: 'e-3',
+          deviceUid: 'u-3',
+          patientName: '   ',
+          recordJson: validJson,
+          isSynced: true,
+          createdAt: '2026-01-01T00:00:00.000Z',
+        );
+        expect(validEntry.toPatientRecord()?.patientId, equals('e-3'));
+        expect(validEntry.maskedName, equals('   '));
+      },
+    );
+  });
+
+  group('markEmergencyLogsInvalid y clearAll(ownerUserId) en Web', () {
+    test(
+      'markEmergencyLogsInvalid marca filas con is_synced = -1 en nativo y en Web',
+      () async {
+        final nativeDb = LocalDatabase.instance;
+        await nativeDb.clearAll();
+        await nativeDb.logEmergencyAccess(
+          patientUid: '04:INV-NAT',
+          ownerUserId: 'u1',
+        );
+        final natPending = await nativeDb.pendingEmergencyAccessLogs(
+          ownerUserId: 'u1',
+        );
+        final natId = natPending.single['id'] as int;
+
+        await nativeDb.markEmergencyLogsInvalid(<int>[natId]);
+        expect(
+          await nativeDb.pendingEmergencyAccessLogs(ownerUserId: 'u1'),
+          isEmpty,
+        );
+
+        final webBackend = <String, String>{};
+        final webDb = LocalDatabase.forTesting(
+          secureStorage: mockStorage,
+          forceWeb: true,
+          webGet: (k) async => webBackend[k],
+          webSet: (k, v) async => webBackend[k] = v,
+          webRemove: (k) async => webBackend.remove(k),
+          webList: (prefix) async => webBackend.entries
+              .where((e) => e.key.startsWith(prefix))
+              .toList(),
+        );
+
+        await webDb.logEmergencyAccess(
+          patientUid: '04:INV-WEB',
+          ownerUserId: 'u1',
+        );
+        final webPending = await webDb.pendingEmergencyAccessLogs(
+          ownerUserId: 'u1',
+        );
+        final webId = webPending.single['id'] as int;
+
+        await webDb.markEmergencyLogsInvalid(<int>[webId, 999999]);
+        expect(
+          await webDb.pendingEmergencyAccessLogs(ownerUserId: 'u1'),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'clearAll(ownerUserId) en Web elimina pacientes, avisos y logs sincronizados solo del usuario',
+      () async {
+        final webBackend = <String, String>{};
+        final webDb = LocalDatabase.forTesting(
+          secureStorage: mockStorage,
+          forceWeb: true,
+          webGet: (k) async => webBackend[k],
+          webSet: (k, v) async => webBackend[k] = v,
+          webRemove: (k) async => webBackend.remove(k),
+          webList: (prefix) async => webBackend.entries
+              .where((e) => e.key.startsWith(prefix))
+              .toList(),
+          webDeleteByPrefix: (prefix) async =>
+              webBackend.removeWhere((k, _) => k.startsWith(prefix)),
+        );
+
+        await webDb.savePatient(
+          _buildRecord(patientId: 'w-own-1'),
+          ownerUserId: 'u1',
+        );
+        await webDb.savePatient(
+          _buildRecord(patientId: 'w-own-2'),
+          ownerUserId: 'u2',
+        );
+
+        await webDb.addSyncNotice(
+          patientId: 'w-own-1',
+          patientName: 'Ana Pérez',
+          codes: const <String>['E1'],
+          ownerUserId: 'u1',
+        );
+        await webDb.addSyncNotice(
+          patientId: 'w-own-2',
+          patientName: 'Luis Gómez',
+          codes: const <String>['E2'],
+          ownerUserId: 'u2',
+        );
+
+        await webDb.logEmergencyAccess(
+          patientUid: '04:W-U1',
+          ownerUserId: 'u1',
+        );
+        await webDb.logEmergencyAccess(
+          patientUid: '04:W-U2',
+          ownerUserId: 'u2',
+        );
+        final u1LogId =
+            (await webDb.pendingEmergencyAccessLogs(
+                  ownerUserId: 'u1',
+                )).single['id']
+                as int;
+        final u2LogId =
+            (await webDb.pendingEmergencyAccessLogs(
+                  ownerUserId: 'u2',
+                )).single['id']
+                as int;
+        await webDb.markEmergencyLogsSynced(<int>[u1LogId, u2LogId]);
+
+        await webDb.clearAll(ownerUserId: 'u1');
+
+        expect(await webDb.getAllRecords(ownerUserId: 'u1'), isEmpty);
+        expect(await webDb.getAllRecords(ownerUserId: 'u2'), hasLength(1));
+        expect(await webDb.getSyncNotices(ownerUserId: 'u1'), isEmpty);
+        expect(await webDb.getSyncNotices(ownerUserId: 'u2'), hasLength(1));
+        expect(webBackend.containsKey('hwb_web_emlog::$u1LogId'), isFalse);
+        expect(webBackend.containsKey('hwb_web_emlog::$u2LogId'), isTrue);
+      },
+    );
+  });
 }
 
 class _MockFile extends Mock implements File {}

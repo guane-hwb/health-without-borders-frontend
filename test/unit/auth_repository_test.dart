@@ -2497,6 +2497,122 @@ void main() {
       expect(await repo.getLockFailures(), 0);
     });
   });
+
+  group('manejo de fallos de lectura en FlutterSecureStorage', () {
+    test(
+      'login continúa normalmente si secureStorage.read(lastUserIdKey) lanza error',
+      () async {
+        stubLogin();
+        when(
+          () => storage.read(key: any(named: 'key')),
+        ).thenAnswer((_) async => null);
+        when(
+          () => storage.read(key: AuthRepository.lastUserIdKey),
+        ).thenThrow(Exception('Error leyendo lastUserIdKey'));
+
+        final session = await repo.login(
+          email: 'doc@hwb.org',
+          password: 'secret',
+        );
+
+        expect(session.email, 'doc@hwb.org');
+      },
+    );
+
+    test(
+      'restoreSession devuelve null si secureStorage.read(tokenKey) lanza error',
+      () async {
+        when(
+          () => storage.read(key: AuthRepository.tokenKey),
+        ).thenThrow(Exception('Keystore corrupto'));
+
+        final session = await repo.restoreSession();
+
+        expect(session, isNull);
+      },
+    );
+  });
+
+  group(
+    'clearWebPendingInvalidationNotice y _invalidateSession en Web sin pendientes',
+    () {
+      test(
+        'clearWebPendingInvalidationNotice reinicia webPendingOnInvalidation a 0',
+        () async {
+          final webRepo = _makeRepo(
+            api: api,
+            storage: storage,
+            localDb: localDb,
+            forceWeb: true,
+          );
+
+          when(
+            () => storage.read(key: AuthRepository.refreshKey),
+          ).thenAnswer((_) async => 'expired-refresh');
+          when(
+            () => api.postJson(
+              path: '/api/v1/login/refresh',
+              body: any(named: 'body'),
+            ),
+          ).thenThrow(ApiException('Expired', statusCode: 401));
+          when(
+            () => localDb.getUnsyncedCount(
+              ownerUserId: any(named: 'ownerUserId'),
+            ),
+          ).thenAnswer((_) async => 3);
+          when(
+            () => localDb.getUnsyncedEmergencyLogCount(
+              ownerUserId: any(named: 'ownerUserId'),
+            ),
+          ).thenAnswer((_) async => 0);
+
+          await webRepo.refreshAccessToken();
+          expect(webRepo.webPendingOnInvalidation.value, equals(3));
+
+          webRepo.clearWebPendingInvalidationNotice();
+          expect(webRepo.webPendingOnInvalidation.value, equals(0));
+        },
+      );
+
+      test(
+        'en web, invalidar sesión SIN pendientes ejecuta wipeLocalPhi(force: true)',
+        () async {
+          final webRepo = _makeRepo(
+            api: api,
+            storage: storage,
+            localDb: localDb,
+            forceWeb: true,
+          );
+
+          when(
+            () => storage.read(key: AuthRepository.refreshKey),
+          ).thenAnswer((_) async => 'expired-refresh');
+          when(
+            () => api.postJson(
+              path: '/api/v1/login/refresh',
+              body: any(named: 'body'),
+            ),
+          ).thenThrow(ApiException('Expired', statusCode: 401));
+          when(
+            () => localDb.getUnsyncedCount(
+              ownerUserId: any(named: 'ownerUserId'),
+            ),
+          ).thenAnswer((_) async => 0);
+          when(
+            () => localDb.getUnsyncedEmergencyLogCount(
+              ownerUserId: any(named: 'ownerUserId'),
+            ),
+          ).thenAnswer((_) async => 0);
+
+          await webRepo.refreshAccessToken();
+
+          expect(webRepo.sessionExpired.value, isTrue);
+          verify(() => localDb.clearAll()).called(1);
+          verify(() => localDb.destroyEncryptionKey()).called(1);
+        },
+      );
+    },
+  );
 }
 
 String _docJwt() => _validJwt('doc@hwb.org');
