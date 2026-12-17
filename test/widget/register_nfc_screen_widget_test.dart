@@ -1517,7 +1517,7 @@ void main() {
         ..firstLastName = 'Rodríguez'
         ..secondLastName = 'Gómez'
         ..dob = DateTime(2015, 3, 21)
-        ..street = 'Carrera 15 # 23-47, Barrio La Playa, apto. 302'
+        ..street = 'Carrera 15 # 23-47, Barrio La Playa'
         ..addressCity = 'Cúcuta'
         ..cityCode = '54001'
         ..addressState = 'Norte de Santander'
@@ -2267,7 +2267,7 @@ void main() {
           ..firstLastName = 'Rodríguez'
           ..secondLastName = 'Gómez'
           ..dob = DateTime(2015, 3, 21)
-          ..street = 'Carrera 15 # 23-47, Barrio La Playa, apto. 302'
+          ..street = 'Carrera 15 # 23-47, Barrio La Playa'
           ..addressCity = 'Cúcuta'
           ..cityCode = '54001'
           ..addressState = 'Norte de Santander'
