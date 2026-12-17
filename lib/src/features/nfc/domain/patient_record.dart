@@ -8,6 +8,7 @@
 // =============================================================================
 
 import '../../../shared/country_display.dart';
+import '../../legal/privacy_policy_version.dart';
 
 // ---------------------------------------------------------------------------
 // Equality helper — v2-modelos-sin-copywith-ni-equals (Hallazgo 24)
@@ -415,7 +416,7 @@ class GuardianConsent {
     required this.acceptedAt,
     this.email,
     this.signatureBase64,
-    this.policyVersion = 'v1.1',
+    this.policyVersion = kPrivacyPolicyVersion,
   });
 
   factory GuardianConsent.fromJson(Map<String, dynamic> json) {
@@ -424,7 +425,8 @@ class GuardianConsent {
       acceptedAt: json['acceptedAt']?.toString() ?? '',
       email: json['email']?.toString(),
       signatureBase64: json['signatureBase64']?.toString(),
-      policyVersion: json['policyVersion']?.toString() ?? 'v1.1',
+      policyVersion:
+          json['policyVersion']?.toString() ?? kLegacyConsentPolicyVersion,
     );
   }
 
