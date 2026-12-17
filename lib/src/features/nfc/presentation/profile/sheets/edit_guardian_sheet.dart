@@ -3,9 +3,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/i18n/app_strings.dart';
+import '../../../../../core/utils/clinical_time.dart';
 import '../../../../../design/tokens/app_colors.dart';
 import '../../../domain/guardian_identity.dart';
 import '../../../domain/patient_record.dart';
+import '../../../../legal/consent_signature.dart';
 import '../../../../legal/privacy_policy.dart';
 
 const _kEnabledBorder = OutlineInputBorder(
@@ -64,6 +66,7 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
   final List<List<Offset>> _signatureStrokes = [];
   List<Offset>? _currentStroke;
   String? _authErrorMsg;
+  bool _saving = false;
 
   static const List<String> _relationshipCodes = ['01', '02', '03', '04', '05'];
 
@@ -130,11 +133,31 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
     super.dispose();
   }
 
-  bool get _isIdentityChanged {
-    final nameChanged = _nameCtrl.text.trim() != _initialName;
-    final docNumChanged = _docNumberCtrl.text.trim() != _initialDocNumber;
-    return nameChanged && docNumChanged;
-  }
+  /// The guardian as the form describes it now.
+  GuardianInfo _guardianFromFields() => GuardianInfo(
+    name: _nameCtrl.text.trim(),
+    relationship: _relationship,
+    relationshipOther:
+        _relationship == '05' && _relOtherCtrl.text.trim().isNotEmpty
+        ? _relOtherCtrl.text.trim()
+        : null,
+    phone: _phoneCtrl.text.trim(),
+    docType: _selectedDocType,
+    docNumber: _docNumberCtrl.text.trim().isEmpty
+        ? null
+        : _docNumberCtrl.text.trim(),
+    deviceUid: widget.guardian.deviceUid,
+  );
+
+  /// Whether the form now describes another person. Same rule that decides
+  /// whether the previous consent stays ([isSameGuardian]), so the
+  /// authorization is asked for exactly when that consent would be dropped.
+  bool get _isIdentityChanged =>
+      !isSameGuardian(widget.guardian, _guardianFromFields());
+
+  /// Same rule as registration: the primary guardian must authorize and sign;
+  /// a secondary one may skip both, but not give only one of them.
+  bool get _consentRequired => widget.guardianIndex == 1;
 
   bool get _hasUnsavedChanges {
     final nameChanged = _nameCtrl.text.trim() != _initialName;
@@ -210,7 +233,8 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
     showPrivacyPolicyDialog(context);
   }
 
-  void _submitSave() {
+  Future<void> _submitSave() async {
+    if (_saving) return;
     setState(() => _authErrorMsg = null);
 
     final formValid = _formKey.currentState!.validate();
@@ -219,7 +243,11 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    if (_isIdentityChanged && (_authAccepted || _signatureStrokes.isNotEmpty)) {
+    final edited = _guardianFromFields();
+    final isOtherPerson = !isSameGuardian(widget.guardian, edited);
+
+    if (isOtherPerson &&
+        (_consentRequired || _authAccepted || _signatureStrokes.isNotEmpty)) {
       final missing = <String>[];
       if (!_authAccepted) {
         missing.add(
@@ -242,28 +270,27 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
       }
     }
 
-    final edited = GuardianInfo(
-      name: _nameCtrl.text.trim(),
-      relationship: _relationship,
-      relationshipOther:
-          _relationship == '05' && _relOtherCtrl.text.trim().isNotEmpty
-          ? _relOtherCtrl.text.trim()
-          : null,
-      phone: _phoneCtrl.text.trim(),
-      docType: _selectedDocType,
-      docNumber: _docNumberCtrl.text.trim().isEmpty
-          ? null
-          : _docNumberCtrl.text.trim(),
-      deviceUid: widget.guardian.deviceUid,
-    );
+    // A consent belongs to the person who gave it: the same guardian keeps
+    // theirs, another person gets the one given in this sheet (or none).
+    GuardianConsent? consent = widget.guardian.consent;
+    if (isOtherPerson) {
+      consent = null;
+      if (_authAccepted) {
+        _saving = true;
+        final signature = await signatureStrokesToPngBase64(_signatureStrokes);
+        if (!mounted) return;
+        final email = _emailCtrl.text.trim();
+        consent = GuardianConsent(
+          accepted: true,
+          acceptedAt: toIso8601WithOffset(DateTime.now()),
+          email: email.isEmpty ? null : email,
+          signatureBase64: signature,
+          policyVersion: kPrivacyPolicyVersion,
+        );
+      }
+    }
 
-    widget.onConfirm(
-      edited.copyWith(
-        consent: isSameGuardian(widget.guardian, edited)
-            ? widget.guardian.consent
-            : null,
-      ),
-    );
+    widget.onConfirm(edited.copyWith(consent: consent));
     Navigator.of(context).pop();
   }
 

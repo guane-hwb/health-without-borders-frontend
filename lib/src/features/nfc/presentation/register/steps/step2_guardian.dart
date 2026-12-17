@@ -1,8 +1,5 @@
 // lib/src/features/nfc/presentation/register/steps/step2_guardian.dart
 
-import 'dart:convert';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../core/nfc/nfc_service.dart';
@@ -11,6 +8,7 @@ import '../../../../../core/validation/identity_validators.dart';
 import '../../../../../shared/widgets/form_widgets.dart';
 import '../../../domain/register_draft.dart';
 import '../widgets/validation_feedback.dart';
+import '../../../../legal/consent_signature.dart';
 import '../../../../legal/privacy_policy.dart';
 
 const _kEnabledBorder = OutlineInputBorder(
@@ -351,36 +349,6 @@ class _Step2State extends State<Step2Guardian> {
     }
   }
 
-  Future<String?> _signatureToBase64(List<List<Offset>> strokes) async {
-    if (strokes.isEmpty) return null;
-    const w = 400.0, h = 200.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
-    final paint = Paint()
-      ..color = const Color(0xFF1A1A2E)
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-    for (final stroke in strokes) {
-      if (stroke.length < 2) continue;
-      final path = Path()..moveTo(stroke[0].dx, stroke[0].dy);
-      for (int i = 1; i < stroke.length; i++) {
-        path.lineTo(stroke[i].dx, stroke[i].dy);
-      }
-      canvas.drawPath(path, paint);
-    }
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(w.toInt(), h.toInt());
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return null;
-    return base64Encode(byteData.buffer.asUint8List());
-  }
-
   @visibleForTesting
   Future<void> saveForTest() => _save();
 
@@ -524,9 +492,9 @@ class _Step2State extends State<Step2Guardian> {
       _fieldErrors.clear();
     });
 
-    final sig1Base64 = await _signatureToBase64(_signatureStrokes);
+    final sig1Base64 = await signatureStrokesToPngBase64(_signatureStrokes);
     final sig2Base64 = _hasGuardian2
-        ? await _signatureToBase64(_signatureStrokes2)
+        ? await signatureStrokesToPngBase64(_signatureStrokes2)
         : null;
 
     final d = widget.draft;

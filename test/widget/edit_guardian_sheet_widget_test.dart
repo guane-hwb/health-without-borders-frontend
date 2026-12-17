@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import 'dart:convert';
+
 import 'package:health_without_borders_frontend/src/core/i18n/app_strings.dart';
+import 'package:health_without_borders_frontend/src/features/legal/privacy_policy_version.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/sheets/edit_guardian_sheet.dart';
 
@@ -258,7 +261,8 @@ void main() {
       expect(received?.consent, same(fakeConsent));
     });
 
-    testWidgets('otra persona (otro documento) no hereda el consentimiento', (
+    testWidgets('otra persona (otro documento) no hereda el consentimiento; '
+        'el cuidador secundario puede quedar sin consentimiento', (
       tester,
     ) async {
       GuardianInfo? received;
@@ -269,7 +273,7 @@ void main() {
             docNumber: '1234567890',
             consent: fakeConsent,
           ),
-          guardianIndex: 1,
+          guardianIndex: 2,
           onConfirm: (g) => received = g,
         ),
       );
@@ -308,7 +312,8 @@ void main() {
               docNumber: '111',
               consent: fakeConsent,
             ),
-            guardianIndex: 1,
+            // Secondary: another person, saved without a new consent.
+            guardianIndex: 2,
             onConfirm: (g) => received = g,
           ),
         );
@@ -1186,6 +1191,151 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Please specify the relationship'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Consentimiento del nuevo cuidador', () {
+    void tallView(WidgetTester tester) {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+    Future<void> becomeAnotherPerson(WidgetTester tester) async {
+      final formFields = find.byType(TextFormField);
+      await tester.enterText(formFields.at(0), 'Carlos Ruiz');
+      await tester.enterText(formFields.at(2), '9876543210');
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirm(WidgetTester tester) async {
+      final btn = find.text(sEs.confirmChanges);
+      await tester.ensureVisible(btn);
+      await tester.tap(btn);
+      // The signature is rendered to PNG outside the fake clock.
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'un nuevo cuidador principal que autoriza y firma recibe su propio '
+      'consentimiento, con la versión vigente de la política',
+      (tester) async {
+        tallView(tester);
+        GuardianInfo? received;
+        await tester.pumpWidget(
+          _buildSubject(
+            guardian: _sampleGuardian(consent: fakeConsent),
+            guardianIndex: 1,
+            onConfirm: (g) => received = g,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await becomeAnotherPerson(tester);
+
+        final checkbox = find.byType(Checkbox);
+        await tester.ensureVisible(checkbox);
+        await tester.tap(checkbox);
+        final signaturePad = find.text('Firmar aquí');
+        await tester.ensureVisible(signaturePad);
+        await tester.drag(signaturePad, const Offset(50, 20));
+        await tester.enterText(
+          find.byType(TextFormField).last,
+          'carlos.ruiz@example.com',
+        );
+        await tester.pumpAndSettle();
+
+        await confirm(tester);
+        final consent = received?.consent;
+        expect(received?.name, 'Carlos Ruiz');
+        expect(consent, isNotNull);
+        expect(consent, isNot(same(fakeConsent)));
+        expect(consent!.accepted, isTrue);
+        expect(consent.policyVersion, kPrivacyPolicyVersion);
+        expect(consent.email, 'carlos.ruiz@example.com');
+        expect(DateTime.tryParse(consent.acceptedAt), isNotNull);
+        final png = base64Decode(consent.signatureBase64!);
+        expect(png.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+      },
+    );
+
+    testWidgets(
+      'un nuevo cuidador principal sin autorización ni firma no se guarda',
+      (tester) async {
+        tallView(tester);
+        GuardianInfo? received;
+        await tester.pumpWidget(
+          _buildSubject(
+            guardian: _sampleGuardian(consent: fakeConsent),
+            guardianIndex: 1,
+            onConfirm: (g) => received = g,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await becomeAnotherPerson(tester);
+
+        await confirm(tester);
+
+        expect(received, isNull);
+        expect(
+          find.text(
+            'Campos requeridos: Autorización de política de privacidad, '
+            'Firma biométrica',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('cambiar solo el documento pide la autorización', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _buildSubject(
+          guardian: _sampleGuardian(consent: fakeConsent),
+          guardianIndex: 1,
+          onConfirm: (_) {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Checkbox), findsNothing);
+
+      await tester.enterText(find.byType(TextFormField).at(2), '9876543210');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Checkbox), findsOneWidget);
+    });
+
+    testWidgets(
+      'cambiar solo el nombre conserva el consentimiento y no pide autorización',
+      (tester) async {
+        tallView(tester);
+        GuardianInfo? received;
+        await tester.pumpWidget(
+          _buildSubject(
+            guardian: _sampleGuardian(consent: fakeConsent),
+            guardianIndex: 1,
+            onConfirm: (g) => received = g,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'María José García',
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(Checkbox), findsNothing);
+
+        await confirm(tester);
+
+        expect(received?.name, 'María José García');
+        expect(received?.consent, same(fakeConsent));
       },
     );
   });
