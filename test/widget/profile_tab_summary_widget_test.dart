@@ -1273,4 +1273,410 @@ void main() {
       },
     );
   });
+
+  group('Hojas de solo lectura (canEdit = false) y paginación +N más —', () {
+    testWidgets(
+      'abre y cierra _showReadOnlyAllergiesSheet con notas, reacción y >3 alergias',
+      (tester) async {
+        final draft = _baseRecord(
+          allergies: [
+            AllergyInfo(
+              category: '01',
+              allergen: 'Penicilina',
+              reaction: 'Anafilaxia',
+              notes: 'Confirmado en hospital',
+            ),
+            AllergyInfo(category: '02', allergen: 'Maní'),
+            AllergyInfo(category: '03', allergen: 'Polen'),
+            AllergyInfo(category: '04', allergen: 'Látex'),
+          ],
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, canEdit: false));
+        await tester.pumpAndSettle();
+
+        expect(find.text('+1 más · Ver todo'), findsOneWidget);
+
+        await tester.tap(find.text('Ver').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('ALERGIAS · 4'), findsOneWidget);
+        expect(find.text('Anafilaxia'), findsOneWidget);
+        expect(find.text('Confirmado en hospital'), findsOneWidget);
+
+        final sheetList = find.byType(ListView).last;
+        await tester.drag(sheetList, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(find.text('Látex'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+        expect(find.text('ALERGIAS · 4'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'abre y cierra _showReadOnlyBackgroundSheet con condiciones, medicamentos, historial y notas familiares',
+      (tester) async {
+        final draft = _baseRecord(
+          background: BackgroundHistory(
+            chronicConditions: [
+              ChronicConditionItem(
+                chronicDescription: 'Asma bronquial',
+                chronicCie10Code: 'J45',
+              ),
+            ],
+            medications: [
+              MedicationStatementItem(
+                medicationName: 'Salbutamol',
+                dosage: '2 inhalaciones cada 8h',
+                notes: 'Uso de rescate',
+              ),
+            ],
+            personalHistory: 'Hospitalización en 2021',
+            familyHistory: [
+              FamilyHistoryItem(
+                conditionDescription: 'Hipertensión materna',
+                relationship: '01',
+              ),
+            ],
+            familyHistoryNotes: 'Madre diagnosticada a los 45 años',
+          ),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, canEdit: false));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Ver').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('CIE-10: J45'), findsOneWidget);
+        expect(find.text('2 inhalaciones cada 8h'), findsOneWidget);
+        expect(find.text('Uso de rescate'), findsOneWidget);
+        expect(find.text('Hospitalización en 2021'), findsWidgets);
+
+        final sheetList = find.byType(ListView).last;
+        await tester.drag(sheetList, const Offset(0, -300));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Hipertensión materna'), findsWidgets);
+        expect(find.text('Madre diagnosticada a los 45 años'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+        expect(find.text('CIE-10: J45'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'renderiza +N más en antecedentes (>3 ítems) y textos vacíos en hoja de solo lectura',
+      (tester) async {
+        final draft = _baseRecord(
+          background: BackgroundHistory(
+            chronicConditions: [
+              ChronicConditionItem(chronicDescription: 'C1'),
+              ChronicConditionItem(chronicDescription: 'C2'),
+              ChronicConditionItem(chronicDescription: 'C3'),
+              ChronicConditionItem(chronicDescription: 'C4'),
+            ],
+            personalHistory: 'Cirugía previa',
+          ),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, canEdit: false));
+        await tester.pumpAndSettle();
+
+        expect(find.text('+1 más'), findsOneWidget);
+
+        await tester.tap(find.text('Ver').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sin medicamentos registrados.'), findsOneWidget);
+
+        final sheetList = find.byType(ListView).last;
+        await tester.drag(sheetList, const Offset(0, -300));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sin antecedentes familiares.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renderiza +N más en medicamentos (>3) y estado vacío de condiciones crónicas en hoja de solo lectura',
+      (tester) async {
+        final draft = _baseRecord(
+          background: BackgroundHistory(
+            chronicConditions: const [],
+            medications: [
+              MedicationStatementItem(medicationName: 'M1'),
+              MedicationStatementItem(medicationName: 'M2'),
+              MedicationStatementItem(medicationName: 'M3'),
+              MedicationStatementItem(medicationName: 'M4'),
+            ],
+            personalHistory: 'Sin hospitalizaciones',
+          ),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, canEdit: false));
+        await tester.pumpAndSettle();
+
+        expect(find.text('+1 más'), findsOneWidget);
+
+        await tester.tap(find.text('Ver').last);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(AppStrings.forTesting('es').noChronicConditions),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('MUAC, dos columnas, escala de texto grande y guardian2', () {
+    testWidgets(
+      'muestra MUAC con clasificación (6-59 meses), sin clasificación (>59 meses) e indicador de cambio',
+      (tester) async {
+        final now = DateTime.now();
+        final infantDob =
+            '${now.year - 2}-${now.month.toString().padLeft(2, '0')}-15';
+
+        final originalInfant = PatientFullRecord(
+          patientId: 'muac-1',
+          deviceUid: 'NFC-M1',
+          patientInfo: PatientInfo(
+            identification: PatientIdentification(
+              documentType: 'RC',
+              documentNumber: '111',
+            ),
+            firstName: 'Mateo',
+            firstLastName: 'Ruiz',
+            dob: infantDob,
+            biologicalSex: 'M',
+            address: Address(city: 'Bogotá', state: 'DC', zone: '01'),
+            muac: 14.0,
+          ),
+          guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+        );
+        final draftInfant = PatientFullRecord(
+          patientId: 'muac-1',
+          deviceUid: 'NFC-M1',
+          patientInfo: PatientInfo(
+            identification: PatientIdentification(
+              documentType: 'RC',
+              documentNumber: '111',
+            ),
+            firstName: 'Mateo',
+            firstLastName: 'Ruiz',
+            dob: infantDob,
+            biologicalSex: 'M',
+            address: Address(city: 'Bogotá', state: 'DC', zone: '01'),
+            muac: 11.2,
+          ),
+          guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+        );
+
+        expect(
+          ProfileTabSummary(
+            draft: draftInfant,
+            original: originalInfant,
+            canEdit: false,
+            onEditVitalSigns: () {},
+            onEditAddress: () {},
+            onEditGuardian: (_) {},
+            onOpenAllergies: () {},
+            onOpenBackground: () {},
+          ).muacChanged,
+          isTrue,
+        );
+
+        await tester.pumpWidget(
+          _buildWidget(draft: draftInfant, original: originalInfant),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('muac_summary_row')), findsOneWidget);
+        expect(find.text('11.2 cm'), findsOneWidget);
+
+        final adultWithMuac = PatientFullRecord(
+          patientId: 'muac-2',
+          deviceUid: 'NFC-M2',
+          patientInfo: PatientInfo(
+            identification: PatientIdentification(
+              documentType: 'CC',
+              documentNumber: '222',
+            ),
+            firstName: 'Carlos',
+            firstLastName: 'Gómez',
+            dob: '1990-05-10',
+            biologicalSex: 'M',
+            address: Address(city: 'Bogotá', state: 'DC', zone: '01'),
+            muac: 26.5,
+          ),
+          guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: adultWithMuac));
+        await tester.pumpAndSettle();
+
+        expect(find.text('26.5 cm'), findsOneWidget);
+        expect(
+          find.text(AppStrings.forTesting('es').muacNoClassification),
+          findsOneWidget,
+        );
+
+        final infantWithoutMuac = PatientFullRecord(
+          patientId: 'muac-3',
+          deviceUid: 'NFC-M3',
+          patientInfo: PatientInfo(
+            identification: PatientIdentification(
+              documentType: 'RC',
+              documentNumber: '333',
+            ),
+            firstName: 'Lucía',
+            firstLastName: 'Díaz',
+            dob: infantDob,
+            biologicalSex: 'F',
+            address: Address(city: 'Bogotá', state: 'DC', zone: '01'),
+            muac: null,
+          ),
+          guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: infantWithoutMuac));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('muac_summary_row')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renderiza diseño de dos columnas en pantalla ancha y fecha en inglés',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 2000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final draft = _baseRecord(dob: '1990-06-15');
+
+        await tester.pumpWidget(
+          _LocaleWrapper(
+            locale: 'en',
+            child: MaterialApp(
+              home: Scaffold(
+                body: ProfileTabSummary(
+                  draft: draft,
+                  original: draft,
+                  canEdit: false,
+                  onEditVitalSigns: () {},
+                  onEditAddress: () {},
+                  onEditGuardian: (_) {},
+                  onOpenAllergies: () {},
+                  onOpenBackground: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('profile_summary_two_columns')),
+          findsOneWidget,
+        );
+        expect(find.text('June 15, 1990'), findsOneWidget);
+      },
+    );
+    testWidgets('apila filas de antecedentes con escala de texto grande ', (
+      tester,
+    ) async {
+      final draft = _baseRecord(
+        background: BackgroundHistory(
+          chronicConditions: [ChronicConditionItem(chronicDescription: 'Asma')],
+          personalHistory: 'Apendicectomía',
+          medications: [MedicationStatementItem(medicationName: 'Salbutamol')],
+          familyHistory: [
+            FamilyHistoryItem(
+              conditionDescription: 'Diabetes',
+              relationship: '01',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: _buildWidget(draft: draft),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Asma'), findsOneWidget);
+      expect(find.text('Salbutamol'), findsOneWidget);
+    });
+
+    testWidgets(
+      'detecta cambios en guardian2Info y renderiza iniciales de un solo nombre',
+      (tester) async {
+        final original = PatientFullRecord(
+          patientId: 'g2-1',
+          deviceUid: 'NFC-G2',
+          patientInfo: _baseRecord().patientInfo,
+          guardianInfo: GuardianInfo(
+            name: 'Monónimo',
+            relationship: '01',
+            phone: '3001112222',
+          ),
+          guardian2Info: GuardianInfo(
+            name: 'Laura',
+            relationship: '02',
+            phone: '3003334444',
+          ),
+        );
+        final draft = PatientFullRecord(
+          patientId: 'g2-1',
+          deviceUid: 'NFC-G2',
+          patientInfo: _baseRecord().patientInfo,
+          guardianInfo: GuardianInfo(
+            name: 'Monónimo',
+            relationship: '01',
+            phone: '3001112222',
+          ),
+          guardian2Info: GuardianInfo(
+            name: 'Laura Modificada',
+            relationship: '02',
+            phone: '3003334444',
+          ),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, original: original));
+        await tester.pumpAndSettle();
+
+        expect(find.text('M'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'evalúa familyHistoryNotes en hasBackgroundData cuando las demás secciones de antecedentes están vacías',
+      (tester) async {
+        final draft = _baseRecord(
+          background: BackgroundHistory(
+            chronicConditions: const [],
+            personalHistory: '',
+            medications: const [],
+            familyHistory: const [],
+            familyHistoryNotes: 'Sin antecedentes familiares relevantes',
+          ),
+        );
+
+        await tester.pumpWidget(_buildWidget(draft: draft, canEdit: false));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ver'), findsOneWidget);
+      },
+    );
+  });
 }

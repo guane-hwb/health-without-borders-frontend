@@ -610,6 +610,36 @@ void main() {
         expect(_isGuardarEnabled(tester), isFalse);
       },
     );
+
+    testWidgets(
+      'con escala de texto grande (stackFields = true) apila documento del profesional en columna y ejecuta onChanged',
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 3500);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: _buildApp(patient: _fakePatient()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dropdowns = find.byType(DropdownButton<String>);
+        await tester.ensureVisible(dropdowns.at(3));
+        await tester.tap(dropdowns.at(3), warnIfMissed: false);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Céd. extranjería').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Céd. extranjería'), findsOneWidget);
+      },
+    );
   });
 
   // ════════════════════════════════════════════════════════════════════════════
@@ -1546,6 +1576,36 @@ void main() {
 
         expect(find.textContaining('años · X'), findsOneWidget);
         expect(find.textContaining('2010-01-01'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'muestra el texto crudo de dob en _PatientBadge cuando la fecha no es parseable',
+      (tester) async {
+        final patientInvalidDob = PatientFullRecord(
+          patientId: 'P-998',
+          deviceUid: 'UID-998',
+          patientInfo: PatientInfo(
+            identification: PatientIdentification(
+              documentType: 'CC',
+              documentNumber: '222',
+            ),
+            firstName: 'María',
+            firstLastName: 'Paz',
+            dob: 'fecha-desconocida',
+            biologicalSex: 'F',
+            address: Address(city: 'Bogotá', state: 'DC'),
+          ),
+          guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+        );
+
+        await tester.pumpWidget(_buildApp(patient: patientInvalidDob));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('fecha-desconocida · Femenino'),
+          findsOneWidget,
+        );
       },
     );
   });

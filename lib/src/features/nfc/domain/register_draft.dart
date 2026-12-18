@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/clinical_time.dart';
 import 'patient_record.dart';
+import '../../legal/privacy_policy_version.dart';
 
 class RegisterDraft {
   String? deviceUid;
@@ -118,6 +119,7 @@ class RegisterDraft {
                 acceptedAt: toIso8601WithOffset(DateTime.now()),
                 email: guardianEmail,
                 signatureBase64: guardianSignatureBase64,
+                policyVersion: kPrivacyPolicyVersion,
               )
             : null,
       ),
@@ -135,6 +137,7 @@ class RegisterDraft {
                       acceptedAt: toIso8601WithOffset(DateTime.now()),
                       email: guardian2Email,
                       signatureBase64: guardian2SignatureBase64,
+                      policyVersion: kPrivacyPolicyVersion,
                     )
                   : null,
             )

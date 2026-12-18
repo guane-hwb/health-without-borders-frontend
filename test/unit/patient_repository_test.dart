@@ -628,6 +628,47 @@ void main() {
         expect(sentEntries.first.containsKey('owner_user_id'), isFalse);
       },
     );
+
+    test(
+      'trunca reason a 64 caracteres cuando excede maxEmergencyReasonLength',
+      () async {
+        final String longReason = 'A' * 80;
+        final List<Map<String, Object?>> entries = <Map<String, Object?>>[
+          <String, Object?>{
+            'client_event_id': 'evt-long',
+            'patient_uid': '04:AA:BB',
+            'user_id': 'user-456',
+            'reason': longReason,
+            'occurred_at': '2026-10-15T10:00:00Z',
+          },
+        ];
+
+        when(
+          () => apiClient.postJson(
+            path: '/api/v1/patients/emergency-access',
+            body: any(named: 'body'),
+            headers: expectedAuthHeader,
+          ),
+        ).thenAnswer((_) async => <String, dynamic>{'received': 1});
+
+        await repository.reportEmergencyAccess(entries);
+
+        final capturedBody =
+            verify(
+                  () => apiClient.postJson(
+                    path: '/api/v1/patients/emergency-access',
+                    body: captureAny(named: 'body'),
+                    headers: expectedAuthHeader,
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+
+        final List<dynamic> sentEntries =
+            capturedBody['entries'] as List<dynamic>;
+        expect((sentEntries.first['reason'] as String).length, 64);
+        expect(sentEntries.first['reason'], 'A' * 64);
+      },
+    );
   });
 
   group('reportNfcKeyVersions', () {

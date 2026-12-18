@@ -1,8 +1,5 @@
 // lib/src/features/nfc/presentation/register/steps/step2_guardian.dart
 
-import 'dart:convert';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../core/nfc/nfc_service.dart';
@@ -11,6 +8,8 @@ import '../../../../../core/validation/identity_validators.dart';
 import '../../../../../shared/widgets/form_widgets.dart';
 import '../../../domain/register_draft.dart';
 import '../widgets/validation_feedback.dart';
+import '../../../../legal/consent_signature.dart';
+import '../../../../legal/privacy_policy.dart';
 
 const _kEnabledBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -350,36 +349,6 @@ class _Step2State extends State<Step2Guardian> {
     }
   }
 
-  Future<String?> _signatureToBase64(List<List<Offset>> strokes) async {
-    if (strokes.isEmpty) return null;
-    const w = 400.0, h = 200.0;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, w, h),
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
-    final paint = Paint()
-      ..color = const Color(0xFF1A1A2E)
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-    for (final stroke in strokes) {
-      if (stroke.length < 2) continue;
-      final path = Path()..moveTo(stroke[0].dx, stroke[0].dy);
-      for (int i = 1; i < stroke.length; i++) {
-        path.lineTo(stroke[i].dx, stroke[i].dy);
-      }
-      canvas.drawPath(path, paint);
-    }
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(w.toInt(), h.toInt());
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return null;
-    return base64Encode(byteData.buffer.asUint8List());
-  }
-
   @visibleForTesting
   Future<void> saveForTest() => _save();
 
@@ -523,9 +492,9 @@ class _Step2State extends State<Step2Guardian> {
       _fieldErrors.clear();
     });
 
-    final sig1Base64 = await _signatureToBase64(_signatureStrokes);
+    final sig1Base64 = await signatureStrokesToPngBase64(_signatureStrokes);
     final sig2Base64 = _hasGuardian2
-        ? await _signatureToBase64(_signatureStrokes2)
+        ? await signatureStrokesToPngBase64(_signatureStrokes2)
         : null;
 
     final d = widget.draft;
@@ -602,11 +571,7 @@ class _Step2State extends State<Step2Guardian> {
   }
 
   void _showPrivacyPolicy() {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) => const _PrivacyPolicyDialog(),
-    );
+    showPrivacyPolicyDialog(context);
   }
 
   @override
@@ -1449,257 +1414,6 @@ class _SignaturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SignaturePainter old) => old.strokes != strokes;
-}
-
-class _PrivacyPolicyDialog extends StatelessWidget {
-  const _PrivacyPolicyDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final isEs = s.isEs;
-
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 12, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isEs ? 'Política de privacidad' : 'Privacy Policy',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 22),
-                  onPressed: () => Navigator.of(context).pop(),
-                  color: AppColors.textSecondary,
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 16),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: isEs
-                    ? const [
-                        _PolicyTitle(
-                          'Política de Privacidad y Tratamiento de Datos Personales (v1.1)',
-                        ),
-                        SizedBox(height: 12),
-                        _PolicySection(
-                          title: '1. Responsable del Tratamiento',
-                          body:
-                              'Health Without Borders es el responsable del tratamiento de los datos personales recopilados a través de esta plataforma de atención médica interoperable.',
-                        ),
-                        _PolicySection(
-                          title: '2. Datos Recopilados',
-                          body: '',
-                          bullets: [
-                            'Datos del menor: Nombres, apellidos, tipo y número de documento, fecha de nacimiento, sexo biológico, dirección y datos de salud (consultas, vacunas, alergias y diagnósticos).',
-                            'Datos del cuidador: Nombre completo, parentesco, teléfono, dirección de correo electrónico, tipo y número de documento, e ID del dispositivo NFC.',
-                            'Datos biométricos: Firma manuscrita digitalizada como evidencia de autorización legal.',
-                          ],
-                        ),
-                        _PolicySection(
-                          title: '3. Finalidad del Tratamiento',
-                          body:
-                              'Los datos personales y de salud serán tratados exclusivamente para las siguientes finalidades:',
-                          bullets: [
-                            'Atención clínica, identificación médica y asistencia en salud durante jornadas y brigadas.',
-                            'Estructuración y sugerencia asistida de diagnósticos mediante modelos de Inteligencia Artificial (IA/LLM).',
-                            'Generación del Resumen Digital de Atención (RDA) y envío al repositorio nacional de salud de Colombia.',
-                            'Consolidación de indicadores y estadísticas de brigadas de atención médica.',
-                          ],
-                        ),
-                        _PolicySection(
-                          title:
-                              '4. Derechos del Titular y del cuidador (Art. 8, Ley 1581/2012)',
-                          body:
-                              'Como titular o representante legal del menor, usted tiene derecho a: conocer, actualizar y rectificar sus datos personales; solicitar prueba de la autorización otorgada; ser informado sobre el uso de sus datos; presentar quejas ante la Superintendencia de Industria y Comercio (SIC); revocar la autorización o solicitar la supresión de los datos salvo obligación legal o contractual.',
-                        ),
-                        _PolicySection(
-                          title: '5. Seguridad y Confidencialidad',
-                          body:
-                              'Implementamos protocolos de cifrado y seguridad de alto nivel para garantizar que la información personal y médica se almacene de forma segura y solo sea accesible por partes autorizadas en una emergencia.',
-                        ),
-                      ]
-                    : const [
-                        _PolicyTitle(
-                          'Privacy Policy and Personal Data Processing Notice (v1.1)',
-                        ),
-                        SizedBox(height: 12),
-                        _PolicySection(
-                          title: '1. Data Controller',
-                          body:
-                              'Health Without Borders is the data controller for personal data collected through this interoperable healthcare platform.',
-                        ),
-                        _PolicySection(
-                          title: '2. Collected Data',
-                          body: '',
-                          bullets: [
-                            'Minor\'s data: Full name, ID type and number, date of birth, biological sex, address, and health records (consultations, vaccines, allergies, diagnoses).',
-                            'Guardian\'s data: Full name, relationship, phone number, email address, ID type and number, and NFC device ID.',
-                            'Biometric data: Digitalized handwritten signature as legal authorization proof.',
-                          ],
-                        ),
-                        _PolicySection(
-                          title: '3. Purpose of Processing',
-                          body:
-                              'Personal and health data will be processed exclusively for the following purposes:',
-                          bullets: [
-                            'Clinical care, medical identification, and health assistance during medical brigades.',
-                            'Assisted diagnosis structuring and coding via AI/LLM models.',
-                            'Creation of the Digital Summary of Care (RDA) sent to Colombia\'s national health repository.',
-                            'Consolidation of metrics and brigade analytics.',
-                          ],
-                        ),
-                        _PolicySection(
-                          title:
-                              '4. Rights of the Data Subject and Guardian (Law 1581/2012)',
-                          body:
-                              'As data subject or legal guardian, you have the right to access, update, and rectify personal data; request proof of authorization; be informed of data usage; lodge complaints with the Superintendency of Industry and Commerce (SIC); and revoke authorization or request data deletion.',
-                        ),
-                        _PolicySection(
-                          title: '5. Security and Confidentiality',
-                          body:
-                              'We implement AES-256-GCM encryption at rest and in transit (HTTPS/TLS) to ensure that information remains protected against unauthorized access.',
-                        ),
-                      ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  s.ok,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PolicyTitle extends StatelessWidget {
-  const _PolicyTitle(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textPrimary,
-        height: 1.4,
-      ),
-    );
-  }
-}
-
-class _PolicySection extends StatelessWidget {
-  const _PolicySection({
-    required this.title,
-    required this.body,
-    this.bullets = const [],
-  });
-  final String title;
-  final String body;
-  final List<String> bullets;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          if (body.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              body,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                height: 1.5,
-              ),
-            ),
-          ],
-          if (bullets.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            ...bullets.map(
-              (b) => Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '• ',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    Expanded(
-                      child: Text(
-                        b,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _ErrorBanner extends StatelessWidget {
