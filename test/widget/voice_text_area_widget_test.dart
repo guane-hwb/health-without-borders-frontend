@@ -61,6 +61,8 @@ class FakeSpeechToText implements stt.SpeechToText {
   final bool shouldThrowOnInit;
   List<stt.LocaleName> localesToReturn;
   String? lastListenLocaleId;
+  stt.SpeechListenOptions? lastListenOptions;
+  bool initializeCalled = false;
 
   stt.SpeechResultListener? onResultCallback;
   stt.SpeechErrorListener? onErrorCallback;
@@ -78,6 +80,7 @@ class FakeSpeechToText implements stt.SpeechToText {
     Duration? finalTimeout,
     dynamic options,
   }) async {
+    initializeCalled = true;
     if (shouldThrowOnInit) {
       throw Exception('Speech init error');
     }
@@ -102,6 +105,7 @@ class FakeSpeechToText implements stt.SpeechToText {
   }) async {
     listenCalled = true;
     lastListenLocaleId = localeId;
+    lastListenOptions = listenOptions;
     onResultCallback = onResult;
   }
 
@@ -220,7 +224,6 @@ void main() {
   setUp(() {
     controller = TextEditingController();
     mockOnDeviceSpeech(true);
-    VoiceTextArea.resetNetworkConsentForTesting();
   });
 
   tearDown(() {
@@ -358,6 +361,8 @@ void main() {
           await tester.pump();
 
           expect(fakeSpeech.listenCalled, isTrue);
+          expect(fakeSpeech.lastListenOptions?.onDevice, isTrue);
+          expect(find.byType(AlertDialog), findsNothing);
           expect(
             find.text('Escuchando... toque el micrófono para detener'),
             findsOneWidget,
@@ -451,6 +456,10 @@ void main() {
           find.text('Escuchando... toque el micrófono para detener'),
           findsNothing,
         );
+        expect(
+          find.text(AppStrings.forTesting('es').dictationOfflineLanguageHint),
+          findsOneWidget,
+        );
       });
 
       testWidgets(
@@ -531,8 +540,8 @@ void main() {
       });
 
       testWidgets(
-        '10. En macOS, _initSpeech deshabilita el micrófono sin llamar a '
-        'initialize()',
+        '10. En macOS no hay reconocimiento en el dispositivo: sin micrófono '
+        'y sin llamar a initialize()',
         (tester) async {
           debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
           try {
@@ -551,14 +560,8 @@ void main() {
             );
             await tester.pumpAndSettle();
 
-            await tester.tap(find.byIcon(Icons.mic_none_rounded));
-            await tester.pumpAndSettle();
-
-            expect(find.byType(SnackBar), findsOneWidget);
-            expect(
-              find.text(AppStrings.forTesting('es').dictationUnavailableHint),
-              findsOneWidget,
-            );
+            expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+            expect(fakeSpeech.initializeCalled, isFalse);
             expect(fakeSpeech.listenCalled, isFalse);
           } finally {
             debugDefaultTargetPlatformOverride = null;
@@ -567,7 +570,8 @@ void main() {
       );
 
       testWidgets(
-        '11. Sin reconocimiento local en Android, pide confirmación antes de iniciar la escucha',
+        '11. Android sin reconocimiento en el dispositivo: sin micrófono, '
+        'sin aviso y sin llamar a initialize()',
         (tester) async {
           mockOnDeviceSpeech(false);
           final fakeSpeech = FakeSpeechToText(initAvailable: true);
@@ -585,27 +589,15 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.tap(find.byIcon(Icons.mic_none_rounded));
-          await tester.pumpAndSettle();
-
-          expect(find.byType(AlertDialog), findsOneWidget);
+          expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(fakeSpeech.initializeCalled, isFalse);
           expect(fakeSpeech.listenCalled, isFalse);
-
-          await tester.tap(find.text('Cancelar'));
-          await tester.pumpAndSettle();
-          expect(fakeSpeech.listenCalled, isFalse);
-
-          await tester.tap(find.byIcon(Icons.mic_none_rounded));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Continuar'));
-          await tester.pump();
-
-          expect(fakeSpeech.listenCalled, isTrue);
         },
       );
 
       testWidgets(
-        '12. En web, el micrófono funciona tras aceptar el aviso de reconocimiento en red',
+        '12. En web el reconocimiento del navegador usa la red: sin micrófono',
         (tester) async {
           final fakeSpeech = FakeSpeechToText(initAvailable: true);
 
@@ -623,16 +615,52 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+          expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+          expect(fakeSpeech.initializeCalled, isFalse);
+          expect(fakeSpeech.listenCalled, isFalse);
+        },
+      );
 
-          await tester.tap(find.byIcon(Icons.mic_none_rounded));
-          await tester.pumpAndSettle();
+      testWidgets(
+        '12b. En iOS el micrófono aparece sin consultar el canal de Android '
+        'y escucha con onDevice: true',
+        (tester) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          try {
+            var channelCalled = false;
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(
+                  VoiceTextArea.speechCapabilityChannel,
+                  (MethodCall call) async {
+                    channelCalled = true;
+                    return false;
+                  },
+                );
+            final fakeSpeech = FakeSpeechToText(initAvailable: true);
 
-          expect(find.byType(AlertDialog), findsOneWidget);
-          await tester.tap(find.text('Continuar'));
-          await tester.pump();
+            await tester.pumpWidget(
+              _wrapWithApp(
+                VoiceTextArea(
+                  label: 'Notas',
+                  controller: controller,
+                  hint: 'Hint',
+                  onChanged: (_) {},
+                  speech: fakeSpeech,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(fakeSpeech.listenCalled, isTrue);
+            expect(channelCalled, isFalse);
+            await tester.tap(find.byIcon(Icons.mic_none_rounded));
+            await tester.pump();
+
+            expect(fakeSpeech.listenCalled, isTrue);
+            expect(fakeSpeech.lastListenOptions?.onDevice, isTrue);
+            expect(find.byType(AlertDialog), findsNothing);
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
         },
       );
 
@@ -686,85 +714,84 @@ void main() {
       );
 
       testWidgets(
-        '14. En Android sin conexión y con canal de capacidad fallando, oculta micrófono y muestra nota offline',
+        '14. En Android, si el canal de capacidad falla, no hay micrófono',
         (tester) async {
-          debugDefaultTargetPlatformOverride = TargetPlatform.android;
-          try {
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-                .setMockMethodCallHandler(
-                  VoiceTextArea.speechCapabilityChannel,
-                  (MethodCall call) async =>
-                      throw PlatformException(code: 'ERR'),
-                );
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                VoiceTextArea.speechCapabilityChannel,
+                (MethodCall call) async => throw PlatformException(code: 'ERR'),
+              );
+          final fakeSpeech = FakeSpeechToText(initAvailable: true);
 
-            final fakeSpeech = FakeSpeechToText(initAvailable: true);
-            final auth = _MockAuthRepository();
-            when(
-              () => auth.sessionNotifier,
-            ).thenReturn(ValueNotifier<UserSession?>(null));
-            final sync = _MockSyncEngine();
-            final onlineNotifier = ValueNotifier<bool>(true);
-            when(() => sync.isOnline).thenReturn(onlineNotifier);
-            when(() => sync.pendingCount).thenReturn(ValueNotifier<int>(0));
-            when(() => sync.blockedCount).thenReturn(ValueNotifier<int>(0));
-            final reach = _MockReachability();
-            when(() => reach.probe()).thenAnswer((_) async => true);
+          await tester.pumpWidget(
+            _wrapWithApp(
+              VoiceTextArea(
+                label: 'Notas Android',
+                controller: controller,
+                hint: 'Hint',
+                onChanged: (_) {},
+                speech: fakeSpeech,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-            await tester.pumpWidget(
-              AppScope(
+          expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
+          expect(fakeSpeech.initializeCalled, isFalse);
+        },
+      );
+
+      testWidgets(
+        '15. Android con reconocimiento en el dispositivo: el micrófono no '
+        'depende de la conexión',
+        (tester) async {
+          final auth = _MockAuthRepository();
+          when(
+            () => auth.sessionNotifier,
+          ).thenReturn(ValueNotifier<UserSession?>(null));
+          final sync = _MockSyncEngine();
+          final onlineNotifier = ValueNotifier<bool>(false);
+          when(() => sync.isOnline).thenReturn(onlineNotifier);
+          when(() => sync.pendingCount).thenReturn(ValueNotifier<int>(0));
+          when(() => sync.blockedCount).thenReturn(ValueNotifier<int>(0));
+          final reach = _MockReachability();
+          when(() => reach.probe()).thenAnswer((_) async => false);
+          final fakeSpeech = FakeSpeechToText(initAvailable: true);
+
+          await tester.pumpWidget(
+            AppScope(
+              authRepository: auth,
+              userRepository: _MockUserRepository(),
+              patientRepository: _MockPatientRepository(),
+              localDatabase: _MockLocalDatabase(),
+              syncEngine: sync,
+              statsRepository: StatsRepository(
+                apiClient: ApiClient(baseUrl: 'http://localhost'),
                 authRepository: auth,
-                userRepository: _MockUserRepository(),
-                patientRepository: _MockPatientRepository(),
-                localDatabase: _MockLocalDatabase(),
-                syncEngine: sync,
-                statsRepository: StatsRepository(
-                  apiClient: ApiClient(baseUrl: 'http://localhost'),
-                  authRepository: auth,
-                ),
-                reachability: reach,
-                child: _LocaleWrapper(
-                  locale: 'es',
-                  child: MaterialApp(
-                    home: Scaffold(
-                      body: VoiceTextArea(
-                        label: 'Notas Android',
-                        controller: controller,
-                        hint: 'Hint',
-                        onChanged: (_) {},
-                        speech: fakeSpeech,
-                      ),
+              ),
+              reachability: reach,
+              child: _LocaleWrapper(
+                locale: 'es',
+                child: MaterialApp(
+                  home: Scaffold(
+                    body: VoiceTextArea(
+                      label: 'Notas',
+                      controller: controller,
+                      hint: 'Hint',
+                      onChanged: (_) {},
+                      speech: fakeSpeech,
                     ),
                   ),
                 ),
               ),
-            );
-            await tester.pumpAndSettle();
+            ),
+          );
+          await tester.pumpAndSettle();
 
-            await tester.tap(find.byIcon(Icons.mic_none_rounded));
-            await tester.pumpAndSettle();
-            await tester.tap(find.text('Continuar'));
-            await tester.pump();
-
-            fakeSpeech.triggerError();
-            await tester.pumpAndSettle();
-            expect(
-              find.text(AppStrings.forTesting('es').dictationUnavailableHint),
-              findsOneWidget,
-            );
-
-            onlineNotifier.value = false;
-            await tester.pumpAndSettle();
-
-            expect(find.byIcon(Icons.mic_none_rounded), findsNothing);
-            expect(
-              find.text(
-                AppStrings.forTesting('es').dictationOfflineLanguageHint,
-              ),
-              findsOneWidget,
-            );
-          } finally {
-            debugDefaultTargetPlatformOverride = null;
-          }
+          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
+          onlineNotifier.value = true;
+          await tester.pumpAndSettle();
+          expect(find.byIcon(Icons.mic_none_rounded), findsOneWidget);
         },
       );
 
@@ -818,16 +845,10 @@ void main() {
               ),
             ),
           );
+          await tester.pumpAndSettle();
           await tester.tap(find.byIcon(Icons.mic_none_rounded));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 100));
-
-          final continueBtn = find.text('Continuar');
-          if (continueBtn.evaluate().isNotEmpty) {
-            await tester.tap(continueBtn);
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 100));
-          }
 
           expect(localFakeSpeech.lastListenLocaleId, equals('es_CO'));
         },

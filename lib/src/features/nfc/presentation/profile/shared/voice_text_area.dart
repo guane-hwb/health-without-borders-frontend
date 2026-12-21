@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
-import '../../../../../core/di/app_scope.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../design/tokens/app_colors.dart';
 
@@ -36,11 +35,6 @@ class VoiceTextArea extends StatefulWidget {
 
   @override
   State<VoiceTextArea> createState() => _VoiceTextAreaState();
-
-  @visibleForTesting
-  static void resetNetworkConsentForTesting() {
-    _VoiceTextAreaState._networkConsentAccepted = false;
-  }
 }
 
 class _VoiceTextAreaState extends State<VoiceTextArea>
@@ -48,8 +42,7 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
   late final stt.SpeechToText _speech;
   bool _isListening = false;
   bool _speechAvailable = false;
-  bool _usesNetworkRecognition = false;
-  static bool _networkConsentAccepted = false;
+  bool _onDeviceRecognition = false;
   String _baseText = '';
   String _resolvedEsLocale = 'es_CO';
   String _resolvedEnLocale = 'en_US';
@@ -94,23 +87,38 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
     return preferred;
   }
 
-  Future<void> _initSpeech() async {
-    if (defaultTargetPlatform == TargetPlatform.macOS && !_isWeb) {
-      if (mounted) setState(() => _speechAvailable = false);
-      return;
+  /// Dictation is offered only where speech is recognized on the device
+  /// itself, so clinical audio never leaves it: iOS (`onDevice: true` sets
+  /// `requiresOnDeviceRecognition`) and Android when the system reports an
+  /// on-device recognizer (API 31+). The web (the browser's recognizer) and
+  /// Android phones without one would send the audio to a network service,
+  /// which the Privacy Policy does not cover, so they get no microphone.
+  Future<bool> _isOnDeviceRecognitionAvailable() async {
+    if (_isWeb) return false;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        return true;
+      case TargetPlatform.android:
+        try {
+          final bool? available = await VoiceTextArea.speechCapabilityChannel
+              .invokeMethod<bool>('isOnDeviceRecognitionAvailable');
+          return available == true;
+        } catch (_) {
+          return false;
+        }
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.linux:
+      case TargetPlatform.macOS:
+      case TargetPlatform.windows:
+        return false;
     }
+  }
 
-    bool usesNetwork = _isWeb;
-    if (!_isWeb && defaultTargetPlatform == TargetPlatform.android) {
-      try {
-        final bool? onDeviceAvailable = await VoiceTextArea
-            .speechCapabilityChannel
-            .invokeMethod<bool>('isOnDeviceRecognitionAvailable');
-        usesNetwork = onDeviceAvailable != true;
-      } catch (_) {
-        usesNetwork = true;
-      }
-    }
+  Future<void> _initSpeech() async {
+    final bool onDevice = await _isOnDeviceRecognitionAvailable();
+    if (!mounted) return;
+    setState(() => _onDeviceRecognition = onDevice);
+    if (!onDevice) return;
 
     try {
       final available = await _speech.initialize(
@@ -123,11 +131,7 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
             final s = AppStrings.of(context);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(
-                  !_usesNetworkRecognition
-                      ? s.dictationOfflineLanguageHint
-                      : s.dictationUnavailableHint,
-                ),
+                content: Text(s.dictationOfflineLanguageHint),
                 behavior: SnackBarBehavior.floating,
               ),
             );
@@ -153,37 +157,13 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
         }
       }
       if (mounted) {
-        setState(() {
-          _usesNetworkRecognition = usesNetwork;
-          _speechAvailable = available;
-        });
+        setState(() => _speechAvailable = available);
       }
     } catch (_) {
       if (mounted) {
         setState(() => _speechAvailable = false);
       }
     }
-  }
-
-  Future<bool> _confirmNetworkRecognition(AppStrings s) async {
-    final bool? accepted = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(s.dictationNetworkNoticeTitle),
-        content: Text(s.dictationNetworkNoticeBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(s.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(s.continueBtn),
-          ),
-        ],
-      ),
-    );
-    return accepted == true;
   }
 
   Future<void> _toggleListening() async {
@@ -209,12 +189,6 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
       return;
     }
 
-    if (_usesNetworkRecognition && !_networkConsentAccepted) {
-      final confirmed = await _confirmNetworkRecognition(s);
-      if (!confirmed || !mounted) return;
-      _networkConsentAccepted = true;
-    }
-
     _baseText = widget.controller.text;
     if (_baseText.isNotEmpty && !_baseText.endsWith(' ')) {
       _baseText += ' ';
@@ -228,7 +202,7 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
       listenOptions: stt.SpeechListenOptions(
         cancelOnError: true,
         partialResults: true,
-        onDevice: !_usesNetworkRecognition,
+        onDevice: true,
       ),
       onResult: (result) {
         if (!mounted) return;
@@ -263,8 +237,8 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    final isOnlineNotifier = AppScope.of(context).syncEngine.isOnline;
     final cleanLabel = widget.label.replaceAll('*', '').trim();
+    final bool showMic = _onDeviceRecognition;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,109 +254,81 @@ class _VoiceTextAreaState extends State<VoiceTextArea>
           ),
         ),
         const SizedBox(height: 6),
-        ValueListenableBuilder<bool>(
-          valueListenable: isOnlineNotifier,
-          builder: (context, isOnline, _) {
-            final bool showMic = isOnline || !_usesNetworkRecognition;
-            final bool showOfflinePackNote =
-                !isOnline &&
-                _usesNetworkRecognition &&
-                !_isWeb &&
-                defaultTargetPlatform == TargetPlatform.android;
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  children: [
-                    Semantics(
-                      label: cleanLabel,
-                      child: TextField(
-                        controller: widget.controller,
-                        maxLines: widget.maxLines,
-                        style: const TextStyle(fontSize: 14),
-                        onChanged: widget.onChanged,
-                        decoration: InputDecoration(
-                          hintText: widget.hint,
-                          hintStyle: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.disabled,
-                          ),
-                          contentPadding: EdgeInsets.only(
-                            left: 12,
-                            right: 12,
-                            top: 12,
-                            bottom: showMic ? 44 : 12,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: BorderSide(
-                              color: _isListening
-                                  ? AppColors.primary
-                                  : AppColors.divider,
-                              width: _isListening ? 2 : 1.5,
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: AppColors.primary,
-                              width: 2,
-                            ),
-                          ),
-                        ),
-                      ),
+        Stack(
+          children: [
+            Semantics(
+              label: cleanLabel,
+              child: TextField(
+                controller: widget.controller,
+                maxLines: widget.maxLines,
+                style: const TextStyle(fontSize: 14),
+                onChanged: widget.onChanged,
+                decoration: InputDecoration(
+                  hintText: widget.hint,
+                  hintStyle: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.disabled,
+                  ),
+                  contentPadding: EdgeInsets.only(
+                    left: 12,
+                    right: 12,
+                    top: 12,
+                    bottom: showMic ? 44 : 12,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(
+                      color: _isListening
+                          ? AppColors.primary
+                          : AppColors.divider,
+                      width: _isListening ? 2 : 1.5,
                     ),
-                    if (showMic)
-                      Positioned(
-                        right: 8,
-                        bottom: 8,
-                        child: Semantics(
-                          button: true,
-                          label: _isListening
-                              ? s.dictationStopLabel
-                              : s.dictationStartLabel,
-                          child: GestureDetector(
-                            onTap: _toggleListening,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: _isListening
-                                    ? AppColors.primary
-                                    : AppColors.primary.withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(
-                                _isListening
-                                    ? Icons.stop_rounded
-                                    : Icons.mic_none_rounded,
-                                size: 18,
-                                color: _isListening
-                                    ? AppColors.white
-                                    : AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 2,
+                    ),
+                  ),
                 ),
-                if (showOfflinePackNote)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Text(
-                      s.dictationOfflineLanguageHint,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textSecondary,
+              ),
+            ),
+            if (showMic)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Semantics(
+                  button: true,
+                  label: _isListening
+                      ? s.dictationStopLabel
+                      : s.dictationStartLabel,
+                  child: GestureDetector(
+                    onTap: _toggleListening,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: _isListening
+                            ? AppColors.primary
+                            : AppColors.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        _isListening
+                            ? Icons.stop_rounded
+                            : Icons.mic_none_rounded,
+                        size: 18,
+                        color: _isListening
+                            ? AppColors.white
+                            : AppColors.primary,
                       ),
                     ),
                   ),
-              ],
-            );
-          },
+                ),
+              ),
+          ],
         ),
         if (_isListening)
           Padding(
