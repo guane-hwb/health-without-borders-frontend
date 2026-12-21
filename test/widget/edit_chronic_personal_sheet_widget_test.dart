@@ -1,6 +1,7 @@
 // test/widget/edit_chronic_personal_sheet_widget_test.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -16,6 +17,7 @@ import 'package:health_without_borders_frontend/src/features/auth/data/user_repo
 import 'package:health_without_borders_frontend/src/features/auth/domain/user_session.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/sheets/edit_chronic_personal_sheet.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/shared/voice_text_area.dart';
 
 // ─── Mocks ─────────────────────────────────────────────────────────────────
 
@@ -123,12 +125,22 @@ void main() {
       1200,
     );
     binding.platformDispatcher.views.first.devicePixelRatio = 1.0;
+    // A phone that recognizes speech on the device: only then does
+    // VoiceTextArea offer the microphone.
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      VoiceTextArea.speechCapabilityChannel,
+      (MethodCall call) async => true,
+    );
   });
 
   tearDown(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
     binding.platformDispatcher.views.first.resetPhysicalSize();
     binding.platformDispatcher.views.first.resetDevicePixelRatio();
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      VoiceTextArea.speechCapabilityChannel,
+      null,
+    );
   });
 
   group('EditChronicPersonalSheet – Initial Rendering', () {

@@ -788,8 +788,6 @@ class AppStrings {
   String get dictationUnavailableHint => _get('dictationUnavailableHint');
   String get dictationOfflineLanguageHint =>
       _get('dictationOfflineLanguageHint');
-  String get dictationNetworkNoticeTitle => _get('dictationNetworkNoticeTitle');
-  String get dictationNetworkNoticeBody => _get('dictationNetworkNoticeBody');
   // ══════════════════════════════════════════════════════════════════════════
   // TRANSLATIONS
   // ══════════════════════════════════════════════════════════════════════════
@@ -1525,9 +1523,6 @@ class AppStrings {
         'Micrófono no disponible. Verifique los permisos o descargue el idioma Español en Ajustes → Sistema → Idiomas → Reconocimiento de voz sin conexión.',
     'dictationOfflineLanguageHint':
         'Para dictar sin conexión, descargue el idioma Español en Ajustes → Sistema → Idiomas → Reconocimiento de voz sin conexión.',
-    'dictationNetworkNoticeTitle': 'Aviso sobre dictado por voz',
-    'dictationNetworkNoticeBody':
-        'En este equipo, el dictado usa internet para convertir su voz en texto. Para proteger la privacidad del paciente, dicte solo los síntomas o notas clínicas y evite mencionar nombres, documentos o teléfonos.',
   };
 
   static const Map<String, String> _en = {
@@ -2260,8 +2255,5 @@ class AppStrings {
         'Microphone not available. Check permissions or download the offline voice pack in Settings → System → Languages → Offline speech recognition.',
     'dictationOfflineLanguageHint':
         'For offline dictation, download the Spanish/English voice pack in Settings → System → Languages → Offline speech recognition.',
-    'dictationNetworkNoticeTitle': 'Voice dictation notice',
-    'dictationNetworkNoticeBody':
-        'On this device, dictation uses the internet to turn your voice into text. To protect patient privacy, dictate only symptoms or clinical notes and avoid mentioning names, ID numbers, or phone numbers.',
   };
 }
