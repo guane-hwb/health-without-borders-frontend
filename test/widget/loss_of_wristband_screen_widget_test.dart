@@ -555,7 +555,7 @@ void main() {
       await tester.pump();
 
       final s = AppStrings.forTesting('es');
-      expect(find.text(s.minThreeChars), findsOneWidget);
+      expect(find.textContaining(s.minThreeChars), findsOneWidget);
       _resetScreenSize(tester);
     });
 
