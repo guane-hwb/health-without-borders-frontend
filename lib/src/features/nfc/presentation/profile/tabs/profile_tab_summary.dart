@@ -8,6 +8,7 @@ import '../../../../../shared/widgets/adaptive_layout.dart';
 import '../../../domain/muac.dart';
 import '../../../domain/patient_record.dart';
 import '../patient_profile_helpers.dart' as helpers;
+import '../sheets/edit_vital_signs_helpers.dart';
 import '../shared/profile_card.dart';
 import '../shared/profile_section_header.dart';
 import '../widgets/muac_risk_badge.dart';
@@ -283,7 +284,7 @@ class ProfileTabSummary extends StatelessWidget {
                   icon: Icons.scale_outlined,
                   label: s.weightKg.split(' ')[0],
                   value: p.weight != null
-                      ? '${p.weight!.toStringAsFixed(1)} kg'
+                      ? '${measureText(p.weight!, minDecimals: 1)} kg'
                       : '—',
                   changed: _weightChanged,
                 ),
@@ -292,7 +293,7 @@ class ProfileTabSummary extends StatelessWidget {
                   icon: Icons.straighten,
                   label: s.heightCm.split(' ')[0],
                   value: p.height != null
-                      ? '${p.height!.toStringAsFixed(0)} cm'
+                      ? '${measureText(p.height!)} cm'
                       : '—',
                   changed: _heightChanged,
                 ),
@@ -1514,7 +1515,7 @@ class _MuacRow extends StatelessWidget {
         ),
         if (changed) _OrangeDot(),
         Text(
-          value != null ? '${value.toStringAsFixed(1)} cm' : '—',
+          value != null ? '${measureText(value, minDecimals: 1)} cm' : '—',
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,

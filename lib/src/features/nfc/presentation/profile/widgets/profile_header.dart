@@ -7,6 +7,13 @@ import '../../../../../design/tokens/app_colors.dart';
 import '../../../domain/patient_record.dart';
 import '../patient_profile_helpers.dart' as helpers;
 
+/// In months until 24, as in the vaccine and consultation screens: the doses
+/// of a small child depend on them.
+String? _ageText(AppStrings s, String dob) {
+  final DateTime? date = tryParsePatientDate(dob);
+  return date == null ? null : s.formatAge(date);
+}
+
 class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     super.key,
@@ -27,8 +34,6 @@ class ProfileHeader extends StatelessWidget {
   final VoidCallback? onSync;
   final bool compact;
 
-  int? get _age => helpers.computeAge(patient.patientInfo.dob, DateTime.now());
-
   String _initials(String fullName) => helpers.computeInitials(fullName);
 
   String _sexLabel(BuildContext context) => helpers.sexLabel(
@@ -43,7 +48,7 @@ class ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final age = _age;
+    final age = _ageText(AppStrings.of(context), patient.patientInfo.dob);
     final docNumber = patient.patientInfo.identification.documentNumber;
     final s = AppStrings.of(context);
     final isEs = s.isEs;
@@ -167,8 +172,7 @@ class ProfileHeader extends StatelessWidget {
                         children: [
                           if (age != null)
                             PillChip(
-                              label:
-                                  '$age ${s.yearsOldSuffix} · ${_sexLabel(context)}',
+                              label: '$age · ${_sexLabel(context)}',
                               filled: true,
                             ),
                           if (docNumber.isNotEmpty)
@@ -240,7 +244,7 @@ class ProfileHeaderDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final age = helpers.computeAge(patient.patientInfo.dob, DateTime.now());
+    final age = _ageText(AppStrings.of(context), patient.patientInfo.dob);
     final docNumber = patient.patientInfo.identification.documentNumber;
     final s = AppStrings.of(context);
     final sexLabel = helpers.sexLabel(s, patient.patientInfo.biologicalSex);
@@ -267,10 +271,7 @@ class ProfileHeaderDetails extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     if (age != null)
-                      PillChip(
-                        label: '$age ${s.yearsOldSuffix} · $sexLabel',
-                        filled: true,
-                      ),
+                      PillChip(label: '$age · $sexLabel', filled: true),
                     if (docNumber.isNotEmpty)
                       PillChip(
                         label: '$docTypeLabel $docNumber',

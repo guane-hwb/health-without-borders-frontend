@@ -1092,6 +1092,30 @@ void main() {
     );
 
     testWidgets(
+      'con un tipo de documento fuera de la lista no pone su número como CC',
+      (tester) async {
+        final scope = _defaultScope();
+        final session = _MockUserSession();
+        when(() => session.id).thenReturn('u-12');
+        when(() => session.organizationId).thenReturn('org-12');
+        when(() => session.documentType).thenReturn('PT');
+        when(() => session.documentNumber).thenReturn('7654321');
+        when(() => session.fullName).thenReturn('Dra. Ficticia');
+        when(() => session.organizationName).thenReturn(null);
+        final auth = scope.authRepository as _MockAuthRepository;
+        when(() => auth.currentUser).thenReturn(session);
+
+        await tester.pumpWidget(
+          _buildApp(patient: _fakePatient(), scope: scope),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Dra. Ficticia'), findsOneWidget);
+        expect(find.text('7654321', skipOffstage: false), findsNothing);
+      },
+    );
+
+    testWidgets(
       'prellena número de documento válido y nombre de organización del usuario autenticado',
       (tester) async {
         final scope = _defaultScope();

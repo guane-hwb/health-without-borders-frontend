@@ -658,6 +658,21 @@ void main() {
       },
     );
 
+    testWidgets('al volver a este paso, la talla y el peso siguen exactos', (
+      tester,
+    ) async {
+      final draft = RegisterDraft()
+        ..weight = 7.85
+        ..height = 72.6;
+      await tester.pumpWidget(
+        _wrap(Step3PatientData(draft: draft, onBack: () {}, onContinue: () {})),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('7.85', skipOffstage: false), findsOneWidget);
+      expect(find.text('72.6', skipOffstage: false), findsOneWidget);
+    });
+
     testWidgets('completes entire form validly and triggers onContinue', (
       tester,
     ) async {

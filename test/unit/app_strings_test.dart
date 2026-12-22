@@ -7703,8 +7703,14 @@ void main() {
         final en = AppStrings.forTesting('en');
         final now = DateTime(2026, 6, 15);
 
-        expect(es.formatAge(DateTime(2026, 7, 1), now: now), '0 meses');
-        expect(en.formatAge(DateTime(2026, 7, 1), now: now), '0 mos');
+        expect(es.formatAge(DateTime(2026, 7, 1), now: now), '0 días');
+        expect(en.formatAge(DateTime(2026, 7, 1), now: now), '0 days');
+
+        final d1 = now.subtract(const Duration(days: 1));
+        final d12 = now.subtract(const Duration(days: 12));
+        expect(es.formatAge(d1, now: now), '1 día');
+        expect(es.formatAge(d12, now: now), '12 días');
+        expect(en.formatAge(d1, now: now), '1 day');
 
         expect(es.formatAge(DateTime(2026, 5, 15), now: now), '1 mes');
         expect(en.formatAge(DateTime(2026, 5, 15), now: now), '1 mo');

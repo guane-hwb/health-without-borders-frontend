@@ -107,10 +107,10 @@ void main() {
     );
 
     testWidgets(
-      'Rounds double height inputs containing complex fractional portions to whole integers',
+      'Shows every decimal of a height: rounding it would save it rounded',
       (tester) async {
         await tester.pumpWidget(_wrap(height: 170.7));
-        expect(find.text('171'), findsOneWidget);
+        expect(find.text('170.7'), findsOneWidget);
       },
     );
 
