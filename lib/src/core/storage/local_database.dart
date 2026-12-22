@@ -19,6 +19,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../features/nfc/domain/patient_record.dart';
+import '../../features/nfc/domain/pending_merge.dart';
+import '../nfc/nfc_session_types.dart' show normalizeNfcUid;
 import '../nfc/nfc_write_metric.dart';
 import '../nfc/retired_device_hash.dart';
 import '../utils/app_logger.dart';
@@ -39,6 +41,19 @@ class LocalKeyUnavailableException implements Exception {
   String toString() =>
       'LocalKeyUnavailableException: No se pudo leer la clave de cifrado "$keyName" tras varios reintentos. '
       'No se sobrescribirá la clave existente para evitar pérdida de datos. Causa: $cause';
+}
+
+/// The patient has changes of another user waiting on this device. Saving over
+/// them would lose them.
+class PendingOfAnotherUserException implements Exception {
+  PendingOfAnotherUserException(this.patientId);
+
+  final String patientId;
+
+  @override
+  String toString() =>
+      'PendingOfAnotherUserException: el paciente "$patientId" tiene cambios '
+      'sin enviar de otro usuario en este dispositivo.';
 }
 
 class WebStoreCorruptionException implements Exception {
@@ -1749,8 +1764,7 @@ class LocalDatabase {
     String? retiredDeviceReason,
     bool isSynced = false,
   }) async {
-    final rawJson = jsonEncode(record.toJson());
-    final encryptedJson = await _encryptPayload(rawJson);
+    String encryptedJson = await _encryptPayload(jsonEncode(record.toJson()));
 
     String createdAt = DateTime.now().toIso8601String();
     int revision = 0;
@@ -1771,6 +1785,9 @@ class LocalDatabase {
           );
         }
         if (previous != null) {
+          encryptedJson =
+              await _joinedWithPending(record, previous, effectiveOwner) ??
+              encryptedJson;
           createdAt = previous['created_at'] as String;
           revision = ((previous['revision'] as int?) ?? 0) + 1;
         }
@@ -1807,6 +1824,8 @@ class LocalDatabase {
           'owner_user_id',
           'organization_id',
           'pending_retired_reason',
+          'is_synced',
+          'record_json',
         ],
         where: 'patient_id = ?',
         whereArgs: [record.patientId],
@@ -1835,6 +1854,12 @@ class LocalDatabase {
         );
       }
 
+      if (existing.isNotEmpty) {
+        encryptedJson =
+            await _joinedWithPending(record, existing.first, prevOwner) ??
+            encryptedJson;
+      }
+
       final row = <String, dynamic>{
         'patient_id': record.patientId,
         'device_uid': record.deviceUid,
@@ -1859,7 +1884,101 @@ class LocalDatabase {
     });
   }
 
+  /// The encrypted record to store in place of the pending row [previous]:
+  /// [record] with the visits, vaccines and signed consent only the row holds.
+  /// Null when there is nothing to add.
+  ///
+  /// Throws [PendingOfAnotherUserException] when the row waits for someone
+  /// else.
+  Future<String?> _joinedWithPending(
+    PatientFullRecord record,
+    Map<String, Object?> previous,
+    String ownerUserId,
+  ) async {
+    if (previous['is_synced'] == 1) return null;
+    final String previousOwner =
+        (previous['owner_user_id'] as String?)?.trim() ?? '';
+    if (previousOwner.isNotEmpty && previousOwner != ownerUserId) {
+      throw PendingOfAnotherUserException(record.patientId);
+    }
+    final PatientFullRecord pending;
+    try {
+      pending = PatientFullRecord.fromJson(
+        jsonDecode(await _decryptPayload(previous['record_json'] as String))
+            as Map<String, dynamic>,
+      );
+    } catch (e, stack) {
+      // Unreadable, so there is nothing to keep: the new record is saved.
+      AppLogger.e(
+        'Fila pendiente ilegible para ${record.patientId}',
+        error: e,
+        stackTrace: stack,
+      );
+      return null;
+    }
+    final PatientFullRecord joined = withPendingData(record, pending);
+    if (identical(joined, record)) return null;
+    return _encryptPayload(jsonEncode(joined.toJson()));
+  }
+
   // ── Query ─────────────────────────────────────────────────────────────────
+
+  /// The row waiting to be sent for a patient, whoever saved it (see
+  /// [LocalPatientEntry.isOfAnotherUser]).
+  ///
+  /// By [patientId] when there is one. By [deviceUid] only without it, as when
+  /// the record comes from a patient device: a device can pass on to another
+  /// patient, so it never overrides the id.
+  Future<LocalPatientEntry?> pendingFor({
+    String? patientId,
+    String? deviceUid,
+  }) async {
+    final String id = (patientId ?? '').trim();
+    final String uid = normalizeNfcUid(deviceUid ?? '');
+    if (id.isEmpty && uid.isEmpty) return null;
+    bool matches(Map<String, Object?> r) => id.isNotEmpty
+        ? r['patient_id'] == id
+        : normalizeNfcUid(r['device_uid'] as String? ?? '') == uid;
+
+    Map<String, Object?>? row;
+    if (_isWeb) {
+      row = (await _webAllPatients())
+          .where((r) => r['is_synced'] == 0 && matches(r))
+          .firstOrNull;
+    } else {
+      final db = await _database;
+      final keys = await db!.query(
+        _table,
+        columns: <String>['patient_id', 'device_uid'],
+        where: 'is_synced = 0',
+        orderBy: 'created_at DESC',
+      );
+      final Object? found = keys.where(matches).firstOrNull?['patient_id'];
+      if (found == null) return null;
+      row = (await db.query(
+        _table,
+        where: 'patient_id = ? AND is_synced = 0',
+        whereArgs: <Object>[found],
+        limit: 1,
+      )).firstOrNull;
+    }
+    if (row == null) return null;
+    String json;
+    try {
+      json = await _decryptPayload(row['record_json'] as String);
+    } catch (e, stack) {
+      AppLogger.e(
+        'Fallo al descifrar la fila de ${row['patient_id']}',
+        error: e,
+        stackTrace: stack,
+      );
+      json = '';
+    }
+    return LocalPatientEntry.fromRow(<String, dynamic>{
+      ...row,
+      'record_json': json,
+    });
+  }
 
   Future<List<LocalPatientEntry>> getUnsyncedRecords({
     String? ownerUserId,
@@ -2716,6 +2835,19 @@ class LocalPatientEntry {
   final String? ownerUserId;
   final String? organizationId;
   final String? retiredDeviceReason;
+
+  /// Whether it waits for a user other than [userId]. A row without an owner
+  /// belongs to whoever syncs first.
+  bool isOfAnotherUser(String userId) {
+    final String owner = ownerUserId?.trim() ?? '';
+    return owner.isNotEmpty && owner != userId;
+  }
+
+  /// Whether the server refused it, so it stays until the user resolves it.
+  bool get isRejected => kPermanentSyncErrorCodes.contains(syncErrorCode);
+
+  /// Whether the server has it and only its delivery to FHIR is missing.
+  bool get isSavedOnServer => syncErrorCode == 202;
 
   PatientFullRecord? toPatientRecord() {
     if (recordJson.isEmpty || recordJson == '{}') return null;

@@ -27,6 +27,7 @@ import '../../../core/nfc/nfc_triage_payload.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../domain/patient_record.dart';
 import 'loss_of_wristband_screen.dart';
+import 'pending_copy.dart';
 import 'profile/patient_profile_screen.dart';
 import 'shared_read_nfc_header.dart';
 
@@ -238,11 +239,11 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       _patientDeviceUid = deviceUid;
     });
     try {
-      final patient = await AppScope.of(
-        context,
-      ).patientRepository.scanDevice(deviceUid);
+      final scope = AppScope.of(context);
+      await sendPendingFirst(scope, deviceUid: deviceUid);
+      final patient = await scope.patientRepository.scanDevice(deviceUid);
       if (!mounted) return;
-      await _openProfile(patient);
+      await _openWithPending(patient);
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.statusCode == 403 && _isGuardianCheck(e)) {
@@ -285,7 +286,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         );
         await _warnIfRetiredListMissing();
         if (!mounted) return;
-        await _openProfile(record, readOnly: true, offline: true);
+        await _openWithPending(record, readOnly: true, offline: true);
       } else {
         final s = AppStrings.of(context);
         final isEs = s.isEs;
@@ -397,32 +398,25 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       await _warnIfRetiredListMissing();
       if (!mounted) return;
       if (!ownCopy) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 8),
-            content: Text(
-              isEs
-                  ? 'El dispositivo del cuidador no tiene la información de '
-                        'este paciente (es de otro menor o está '
-                        'desactualizado). Se muestran solo los datos del '
-                        'dispositivo del paciente, sin editar.'
-                  : "The guardian device does not hold this patient's "
-                        "information (it is another minor's or out of date). "
-                        "Only the patient device's data is shown, read-only.",
-            ),
-          ),
-        );
-        await _openProfile(
+        await _openWithPending(
           NfcGuardianPayload.reconstructFromTriage(
             triage,
             deviceUid: patientUid,
           ),
           readOnly: true,
           offline: true,
+          noticeAsRead: isEs
+              ? 'El dispositivo del cuidador no tiene la información de '
+                    'este paciente (es de otro menor o está '
+                    'desactualizado). Se muestran solo los datos del '
+                    'dispositivo del paciente, sin editar.'
+              : "The guardian device does not hold this patient's "
+                    "information (it is another minor's or out of date). "
+                    "Only the patient device's data is shown, read-only.",
         );
         return;
       }
-      await _openProfile(copy, offline: true);
+      await _openWithPending(copy, offline: true);
     } on NfcNotAvailableException {
       if (!mounted) return;
       setState(() {
@@ -726,7 +720,7 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
         guardianDeviceUid: guardianUid,
       );
       if (!mounted) return;
-      await _openProfile(patient);
+      await _openWithPending(patient);
     } on ApiException catch (e) {
       if (!mounted) return;
       final String? retired = _retiredTagMessage(e);
@@ -760,6 +754,33 @@ class _ReadNfcScreenState extends State<ReadNfcScreen> {
       return s.nfcApiServerError;
     }
     return s.nfcApiGenericError;
+  }
+
+  /// Opens the profile with this user's unsent copy of the patient when there
+  /// is one, instead of the copy just read (see [chooseProfileCopy]).
+  /// [noticeAsRead] is shown when it opens with the copy just read.
+  Future<void> _openWithPending(
+    PatientFullRecord read, {
+    bool readOnly = false,
+    bool offline = false,
+    String? noticeAsRead,
+  }) async {
+    final ProfileCopy copy = await chooseProfileCopy(
+      AppScope.of(context),
+      read,
+      readOnly: readOnly,
+    );
+    if (!mounted) return;
+    if (noticeAsRead != null && identical(copy.record, read)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(noticeAsRead),
+        ),
+      );
+    }
+    showPendingNotice(context, copy.notice);
+    await _openProfile(copy.record, readOnly: copy.readOnly, offline: offline);
   }
 
   Future<void> _openProfile(
