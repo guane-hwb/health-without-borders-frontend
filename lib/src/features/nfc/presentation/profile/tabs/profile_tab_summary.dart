@@ -267,7 +267,7 @@ class ProfileTabSummary extends StatelessWidget {
     final rightColumn = <Widget>[
       ProfileSectionHeader(
         icon: Icons.monitor_heart_outlined,
-        title: s.editMeasurements.toUpperCase(),
+        title: s.measurements.toUpperCase(),
         actionLabel: canEdit ? s.editUpdate.split('/')[0].trim() : null,
         onAction: canEdit ? onEditVitalSigns : null,
         key: const ValueKey('measurements_header'),
@@ -348,7 +348,7 @@ class ProfileTabSummary extends StatelessWidget {
             const SizedBox(height: 14),
             _IdRow(
               left: _IdCell(
-                label: s.nationality.toUpperCase(),
+                label: s.nationality.replaceAll('*', '').trim().toUpperCase(),
                 value: p.nationalityName ?? p.nationalityCode,
               ),
               right: const SizedBox.shrink(),

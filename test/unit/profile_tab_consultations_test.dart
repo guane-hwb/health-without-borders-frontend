@@ -998,7 +998,7 @@ void main() {
         );
 
         // 2. Hacer scroll hacia abajo para forzar la construcción de las secciones inferiores (RiskFactors, Incapacity, Payer)
-        await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+        await tester.drag(find.byType(ListView).last, const Offset(0, -700));
         await tester.pumpAndSettle();
 
         // 3. Verificaciones de la parte inferior del detalle

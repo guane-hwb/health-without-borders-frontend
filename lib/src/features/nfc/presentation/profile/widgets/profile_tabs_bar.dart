@@ -65,7 +65,9 @@ class ProfileTabsBar extends StatelessWidget {
             Tab(
               child: TabLabelWithBadge(
                 text: AppStrings.of(context).vaccines,
-                count: draft.vaccinationRecord.length,
+                count: draft.vaccinationRecord
+                    .where((VaccinationRecordItem v) => v.wasGiven)
+                    .length,
               ),
             ),
           ],

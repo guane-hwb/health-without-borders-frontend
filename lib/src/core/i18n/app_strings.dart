@@ -353,6 +353,7 @@ class AppStrings {
 
   // ── Vital signs sheet ──────────────────────────────────────────────────
   String get editMeasurements => _get('editMeasurements');
+  String get measurements => _get('measurements');
   String get weightKg => _get('weightKg');
   String get heightCm => _get('heightCm');
   String get previous => _get('previous');
@@ -658,6 +659,23 @@ class AppStrings {
   String get noVaccinesRegistered => _get('noVaccinesRegistered');
   String get addVaccineButton => _get('addVaccineButton');
   String get doseLabel => _get('doseLabel');
+  String get boosterLabel => _get('boosterLabel');
+  String get vaccinesNotGiven => _get('vaccinesNotGiven');
+  String get vaccineStatusCompleted => _get('vaccineStatusCompleted');
+  String get vaccineStatusRefused => _get('vaccineStatusRefused');
+  String get vaccineStatusNotGiven => _get('vaccineStatusNotGiven');
+
+  /// A vaccine's status in words. One this version does not know is shown as
+  /// it came, never as given.
+  String vaccineStatus(String status) => switch (status) {
+    'completed' => vaccineStatusCompleted,
+    'refused' => vaccineStatusRefused,
+    'not_given' => vaccineStatusNotGiven,
+    _ => status,
+  };
+
+  String itemsCount(int count) =>
+      count == 1 ? _get('itemsCountOne') : '$count ${_get('itemsCountMany')}';
 
   // ── Admin Manage Users ──────────────────────────────────────────────────
   String get manageUsersTitle => _get('manageUsersTitle');
@@ -1177,6 +1195,7 @@ class AppStrings {
 
     // Vital signs sheet
     'editMeasurements': 'Editar mediciones',
+    'measurements': 'Mediciones',
     'weightKg': 'Peso (KG)',
     'heightCm': 'Altura (CM)',
     'previous': 'Anterior',
@@ -1388,6 +1407,13 @@ class AppStrings {
     'noVaccinesRegistered': 'No hay vacunas registradas.',
     'addVaccineButton': 'Agregar vacuna',
     'doseLabel': 'Dosis',
+    'boosterLabel': 'Refuerzo',
+    'vaccinesNotGiven': 'No aplicadas',
+    'vaccineStatusCompleted': 'Aplicada',
+    'vaccineStatusRefused': 'Rehusada',
+    'vaccineStatusNotGiven': 'No administrada',
+    'itemsCountOne': '1 ítem',
+    'itemsCountMany': 'ítems',
 
     // Admin Manage Users
     'manageUsersTitle': 'Gestionar usuarios',
@@ -1910,6 +1936,7 @@ class AppStrings {
 
     // Vital signs sheet
     'editMeasurements': 'Edit measurements',
+    'measurements': 'Measurements',
     'weightKg': 'Weight (KG)',
     'heightCm': 'Height (CM)',
     'previous': 'Previous',
@@ -2122,6 +2149,13 @@ class AppStrings {
     'noVaccinesRegistered': 'No vaccines registered.',
     'addVaccineButton': 'Add vaccine',
     'doseLabel': 'Dose',
+    'boosterLabel': 'Booster',
+    'vaccinesNotGiven': 'Not given',
+    'vaccineStatusCompleted': 'Given',
+    'vaccineStatusRefused': 'Refused',
+    'vaccineStatusNotGiven': 'Not given',
+    'itemsCountOne': '1 item',
+    'itemsCountMany': 'items',
 
     // Admin Manage Users
     'manageUsersTitle': 'Manage users',
