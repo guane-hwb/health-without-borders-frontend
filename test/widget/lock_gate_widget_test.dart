@@ -35,6 +35,9 @@ void main() {
     authRepo = MockAuthRepository();
     localLockedNotifier.value = true;
     when(() => authRepo.isLocalLocked).thenReturn(localLockedNotifier);
+    when(
+      () => authRepo.sessionNotifier,
+    ).thenReturn(ValueNotifier<UserSession?>(null));
     when(() => authRepo.setLocalLocked(any())).thenAnswer((invocation) {
       localLockedNotifier.value = invocation.positionalArguments.first as bool;
     });
@@ -499,6 +502,134 @@ void main() {
       },
     );
   });
+
+  group('LockController — la secuencia real de estados del sistema', () {
+    late DateTime now;
+    late LockController controller;
+
+    /// Through the channel the system uses: Flutter fills in the states
+    /// between the two (paused → hidden → inactive → resumed).
+    Future<void> send(AppLifecycleState state) =>
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              SystemChannels.lifecycle.name,
+              SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+              (_) {},
+            );
+
+    Future<void> leaveFor(Duration away) async {
+      await send(AppLifecycleState.paused);
+      now = now.add(away);
+      await send(AppLifecycleState.resumed);
+    }
+
+    setUp(() async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await send(AppLifecycleState.resumed);
+      now = DateTime(2026, 12, 22, 8);
+      localLockedNotifier.value = false;
+      controller = LockController(authRepository: authRepo, now: () => now);
+    });
+
+    tearDown(() async {
+      await send(AppLifecycleState.resumed);
+      controller.dispose();
+    });
+
+    test('con 10 minutos o más fuera, vuelve bloqueada', () async {
+      await leaveFor(const Duration(minutes: 10));
+      expect(localLockedNotifier.value, isTrue);
+    });
+
+    test('con menos de 10 minutos fuera, vuelve como estaba', () async {
+      await leaveFor(const Duration(minutes: 9, seconds: 59));
+      expect(localLockedNotifier.value, isFalse);
+    });
+
+    test('dos salidas cortas no se suman', () async {
+      await leaveFor(const Duration(minutes: 6));
+      await leaveFor(const Duration(minutes: 6));
+      expect(localLockedNotifier.value, isFalse);
+    });
+
+    test('con el reloj atrasado mientras estaba fuera, se bloquea', () async {
+      await leaveFor(const Duration(hours: -2));
+      expect(localLockedNotifier.value, isTrue);
+    });
+  });
+
+  group('LockController — la cuenta empieza con la sesión', () {
+    final UserSession nurse = UserSession(
+      id: '1',
+      email: 'nurse@hwb.org',
+      fullName: 'Enfermera Ana',
+      role: UserRole.nurse,
+      organizationId: 'org-1',
+    );
+    late ValueNotifier<UserSession?> session;
+
+    setUp(() {
+      localLockedNotifier.value = false;
+      session = ValueNotifier<UserSession?>(null);
+      when(() => authRepo.sessionNotifier).thenReturn(session);
+      when(() => authRepo.currentUser).thenAnswer((_) => session.value);
+    });
+
+    test('entrar y no tocar nada bloquea a los 10 minutos', () {
+      fakeAsync((async) {
+        final controller = LockController(authRepository: authRepo);
+        session.value = nurse;
+
+        async.elapse(const Duration(minutes: 9));
+        expect(localLockedNotifier.value, isFalse);
+        async.elapse(const Duration(minutes: 1));
+        expect(localLockedNotifier.value, isTrue);
+
+        controller.dispose();
+      });
+    });
+
+    test('quien entra después no hereda la hora de salida de otra persona', () {
+      fakeAsync((async) {
+        DateTime now = DateTime(2026, 12, 22, 8);
+        final controller = LockController(
+          authRepository: authRepo,
+          now: () => now,
+        );
+        session.value = nurse;
+        controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+        session.value = null;
+        now = now.add(const Duration(hours: 1));
+        session.value = nurse;
+        controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+        expect(localLockedNotifier.value, isFalse);
+        controller.dispose();
+      });
+    });
+  });
+
+  testWidgets(
+    'si la sesión caduca con la app bloqueada, ningún fotograma enseña lo de debajo',
+    (tester) async {
+      final auth = _LockAuth();
+      await tester.pumpWidget(_LockedApp(auth: auth));
+      auth.setLocalLocked(true);
+      await tester.pump();
+
+      reauthenticateOverCurrentScreen(
+        tester.state<NavigatorState>(find.byType(Navigator).first),
+        expiredUserId: '1',
+      ).ignore();
+      await auth.logout();
+
+      for (int frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(find.text('Alergias: Penicilina'), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
+      }
+    },
+  );
 
   group('LockScreen — visibilidad y envío por teclado', () {
     late _LockAuth auth;

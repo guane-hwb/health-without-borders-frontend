@@ -31,8 +31,12 @@ Future<void> reauthenticateOverCurrentScreen(
   required String? expiredUserId,
 }) async {
   final UserSession? session = await navigator.push<UserSession>(
-    MaterialPageRoute<UserSession>(
-      builder: (_) =>
+    // No transition: the session can end with the app locked, and the lock
+    // goes with it. The screen underneath would show until the login covers it.
+    PageRouteBuilder<UserSession>(
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, _, _) =>
           const LoginScreen(showSessionExpired: true, returnsSession: true),
     ),
   );

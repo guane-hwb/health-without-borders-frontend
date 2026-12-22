@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/bootstrap/app_bootstrap.dart';
@@ -116,7 +117,7 @@ class _HealthWithoutBordersAppState extends State<HealthWithoutBordersApp>
     if (!_authRepository.sessionExpired.value) return;
     // Raised while currentUser still names whose session it was.
     final String? expiredUserId = _authRepository.currentUser?.id;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    void openLogin() {
       final NavigatorState? navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       unawaited(
@@ -125,7 +126,15 @@ class _HealthWithoutBordersAppState extends State<HealthWithoutBordersApp>
           expiredUserId: expiredUserId,
         ),
       );
-    });
+    }
+
+    // Now if it can be: the lock, if there is one, goes with the session, and
+    // one frame later is one frame with the patient's data in view.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      openLogin();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => openLogin());
+    }
   }
 
   @override

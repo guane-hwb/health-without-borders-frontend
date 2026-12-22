@@ -15,19 +15,25 @@ class LockController extends ChangeNotifier with WidgetsBindingObserver {
     required AuthRepository authRepository,
     Duration foregroundTimeout = const Duration(minutes: 10),
     Duration backgroundTimeout = const Duration(minutes: 10),
+    @visibleForTesting DateTime Function() now = DateTime.now,
   }) : _authRepo = authRepository,
+       _now = now,
        _foregroundTimeout = foregroundTimeout,
        _backgroundTimeout = backgroundTimeout {
     WidgetsBinding.instance.addObserver(this);
     _authRepo.isLocalLocked.addListener(_onRepoLockChanged);
+    _hasSession = _authRepo.currentUser != null;
+    _authRepo.sessionNotifier.addListener(_onSessionChanged);
   }
 
   final AuthRepository _authRepo;
   final Duration _foregroundTimeout;
   final Duration _backgroundTimeout;
+  final DateTime Function() _now;
 
   Timer? _inactivityTimer;
   DateTime? _pausedAt;
+  late bool _hasSession;
 
   bool get isLocked => _authRepo.isLocalLocked.value;
   ValueListenable<bool> get lockedListenable => _authRepo.isLocalLocked;
@@ -40,6 +46,21 @@ class LockController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onRepoLockChanged() {
     notifyListeners();
+  }
+
+  /// The countdown starts at the login, not at the first touch after it: the
+  /// tap on "Ingresar" comes before there is a session. At the logout it stops,
+  /// and the next person does not inherit when this one left.
+  void _onSessionChanged() {
+    final bool hasSession = _authRepo.sessionNotifier.value != null;
+    if (hasSession == _hasSession) return;
+    _hasSession = hasSession;
+    if (!hasSession) {
+      _inactivityTimer?.cancel();
+      _pausedAt = null;
+    } else if (!isLocked) {
+      _resetInactivityTimer();
+    }
   }
 
   void recordUserActivity() {
@@ -71,19 +92,29 @@ class LockController extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_authRepo.currentUser == null) return;
 
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      _pausedAt = DateTime.now();
-      _inactivityTimer?.cancel();
-    } else if (state == AppLifecycleState.resumed) {
-      final pausedTime = _pausedAt;
-      _pausedAt = null;
-      if (pausedTime != null &&
-          DateTime.now().difference(pausedTime) >= _backgroundTimeout) {
-        lock();
-      } else if (!isLocked) {
-        _resetInactivityTimer();
-      }
+    switch (state) {
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        // Only the first one counts: on the way back Flutter goes through
+        // hidden and inactive again before resumed.
+        _pausedAt ??= _now();
+        _inactivityTimer?.cancel();
+      case AppLifecycleState.resumed:
+        final DateTime? left = _pausedAt;
+        _pausedAt = null;
+        final Duration away = left == null
+            ? Duration.zero
+            : _now().difference(left);
+        // Negative: the clock was set back meanwhile, so nobody knows how long
+        // it was.
+        if (left != null && (away.isNegative || away >= _backgroundTimeout)) {
+          lock();
+        } else if (!isLocked) {
+          _resetInactivityTimer();
+        }
+      case AppLifecycleState.detached:
+        break;
     }
   }
 
@@ -91,6 +122,7 @@ class LockController extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _authRepo.isLocalLocked.removeListener(_onRepoLockChanged);
+    _authRepo.sessionNotifier.removeListener(_onSessionChanged);
     _inactivityTimer?.cancel();
     super.dispose();
   }
