@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../design/tokens/app_colors.dart';
+import '../../../../../shared/widgets/confirm_removal_dialog.dart';
 import '../../../domain/patient_record.dart';
 
 class AllergiesManageSheet extends StatelessWidget {
@@ -130,13 +131,12 @@ class AllergiesManageSheet extends StatelessWidget {
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                  color: AppColors.error,
-                                ),
-                                onPressed: () => onRemove(i),
+                              RemoveItemButton(
+                                name: a.allergen,
+                                message: AppStrings.of(
+                                  context,
+                                ).removeAllergyMsg,
+                                onRemove: () => onRemove(i),
                               ),
                             ],
                           ),

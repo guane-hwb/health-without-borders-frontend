@@ -233,8 +233,19 @@ void main() {
         expect(deleteIcons, findsNWidgets(2));
 
         await tester.tap(deleteIcons.at(1));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(removedIndex, isNull);
+        expect(find.text('¿Quitar «Camarones»?'), findsOneWidget);
+        expect(find.text(sEs.removeAllergyMsg), findsOneWidget);
 
+        await tester.tap(find.text(sEs.cancel));
+        await tester.pumpAndSettle();
+        expect(removedIndex, isNull);
+
+        await tester.tap(find.byTooltip('Quitar Camarones'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(sEs.removeAction));
+        await tester.pumpAndSettle();
         expect(removedIndex, equals(1));
       },
     );

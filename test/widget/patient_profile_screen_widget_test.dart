@@ -2851,6 +2851,93 @@ void main() {
     });
   });
 
+  group('Quitar un dato clínico se puede deshacer', () {
+    final AllergyInfo penicillin = AllergyInfo(
+      allergen: 'Penicilina',
+      category: '01',
+      reaction: 'Anafilaxia',
+    );
+    final AllergyInfo latex = AllergyInfo(allergen: 'Látex', category: '04');
+
+    Future<void> removeFirstAllergy(WidgetTester tester) async {
+      tester
+          .widget<ProfileTabSummary>(find.byType(ProfileTabSummary))
+          .onOpenAllergies();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Quitar Penicilina'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quitar'));
+      await tester.pumpAndSettle();
+    }
+
+    List<AllergyInfo> shown(WidgetTester tester) => tester
+        .widget<ProfileTabSummary>(find.byType(ProfileTabSummary))
+        .draft
+        .allergies;
+
+    testWidgets('«Deshacer» repone la alergia en su sitio y la guarda', (
+      tester,
+    ) async {
+      late _Fakes fakes;
+      await _pumpScreen(
+        tester,
+        _record(allergies: [penicillin, latex]),
+        onFakesReady: (f) => fakes = f,
+      );
+      await removeFirstAllergy(tester);
+      expect(shown(tester).map((a) => a.allergen), ['Látex']);
+      expect(find.text('Se quitó «Penicilina».'), findsOneWidget);
+      final int saves = fakes.db.savePatientCallCount;
+
+      await tester.tap(find.text('Deshacer'));
+      await tester.pumpAndSettle();
+
+      expect(shown(tester).map((a) => a.allergen), ['Penicilina', 'Látex']);
+      expect(shown(tester).first.reaction, 'Anafilaxia');
+      expect(fakes.db.savePatientCallCount, greaterThan(saves));
+    });
+
+    testWidgets('el aviso de deshacer no sobrevive al perfil', (tester) async {
+      await _pumpScreen(tester, _record(allergies: [penicillin]));
+      await removeFirstAllergy(tester);
+      expect(find.text('Deshacer'), findsOneWidget);
+
+      Navigator.of(tester.element(find.byType(PatientProfileScreen)))
+          .pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+          )
+          .ignore();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PatientProfileScreen), findsNothing);
+      expect(find.text('Deshacer'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'al añadir un medicamento desde el perfil avisa de la alergia',
+      (tester) async {
+        await _pumpScreen(tester, _record(allergies: [penicillin, latex]));
+        tester
+            .widget<ProfileTabSummary>(find.byType(ProfileTabSummary))
+            .onOpenBackground();
+        await tester.pumpAndSettle();
+        tester
+            .widget<BackgroundManageSheet>(find.byType(BackgroundManageSheet))
+            .onAddMedication();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(AddMedicationSheet),
+            matching: find.textContaining('Penicilina'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
   group('Navegación a agregar consulta / vacuna', () {
     testWidgets(
       '117. Agregar consulta exitosamente actualiza el historial médico',
