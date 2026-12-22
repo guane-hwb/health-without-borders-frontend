@@ -289,6 +289,9 @@ class AppStrings {
 
   // ── Sync ────────────────────────────────────────────────────────────────
   String get syncTitle => _get('syncTitle');
+  String get pendingCopyUnsent => _get('pendingCopyUnsent');
+  String get pendingCopyRejected => _get('pendingCopyRejected');
+  String get pendingCopyOtherUser => _get('pendingCopyOtherUser');
   String get syncAll => _get('syncAll');
   String get syncNow => _get('syncNow');
   String get review => _get('review');
@@ -1011,6 +1014,17 @@ class AppStrings {
 
     // Sync
     'syncTitle': 'Pendientes por sincronizar',
+    'pendingCopyUnsent':
+        'Este paciente tiene cambios sin enviar. Se muestra la copia de este '
+        'dispositivo: puede no incluir lo registrado en otros equipos.',
+    'pendingCopyRejected':
+        'El servidor no aceptó los últimos cambios de este paciente. Se '
+        'muestra la copia de este dispositivo. Revísela en «Pendientes por '
+        'sincronizar».',
+    'pendingCopyOtherUser':
+        'Otra persona tiene cambios sin enviar de este paciente en este '
+        'dispositivo. Se abre solo para consulta hasta que inicie sesión y '
+        'los sincronice.',
     'syncAll': 'Sincronizar todo',
     'syncNow': 'Sync ahora',
     'review': 'Revisar',
@@ -1744,6 +1758,15 @@ class AppStrings {
 
     // Sync
     'syncTitle': 'Sync Queue',
+    'pendingCopyUnsent':
+        'This patient has unsent changes. This device\'s copy is shown: it may '
+        'not include what was recorded on other devices.',
+    'pendingCopyRejected':
+        'The server did not accept the latest changes to this patient. This '
+        'device\'s copy is shown. Review it in "Sync Queue".',
+    'pendingCopyOtherUser':
+        'Another user has unsent changes to this patient on this device. It '
+        'opens read-only until they sign in and sync them.',
     'syncAll': 'Sync All',
     'syncNow': 'Sync Now',
     'review': 'Review',

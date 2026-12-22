@@ -1,6 +1,7 @@
 // test/widget/read_nfc_screen_widget_test.dart
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -251,6 +252,14 @@ Widget _buildTestableWidget({
   when(
     () => mockDb.getSyncNotices(ownerUserId: any(named: 'ownerUserId')),
   ).thenAnswer((_) async => <SyncNotice>[]);
+
+  // By default nothing waits to be sent.
+  when(
+    () => mockDb.pendingFor(
+      patientId: any(named: 'patientId'),
+      deviceUid: any(named: 'deviceUid'),
+    ),
+  ).thenAnswer((_) async => null);
 
   // By default nothing is retired and the list was downloaded once.
   when(() => mockDb.isDeviceRetired(any())).thenAnswer((_) async => false);
@@ -1928,6 +1937,57 @@ void main() {
       expect(find.text(notice), findsOneWidget);
     });
 
+    testWidgets('con cambios propios sin enviar, se abre esa copia y no se '
+        'dice que solo están los datos del dispositivo', (tester) async {
+      final UserSession? previous = fakeAuth.mockUser;
+      addTearDown(() => fakeAuth.mockUser = previous);
+      fakeAuth.mockUser = _nurse;
+      final TriageSummary triage = makeTriage(minor: true);
+      final PatientFullRecord pending = PatientFullRecord.fromJson(
+        <String, dynamic>{
+          'patientId': 'p-minor-01',
+          'device_uid': 'HWB-PATIENT-GATE',
+          'patientInfo': <String, dynamic>{
+            'firstName': 'Ana',
+            'firstLastName': 'Gómez',
+            'dob': triage.dob,
+            'identification': <String, dynamic>{
+              'documentType': 'CC',
+              'documentNumber': '12345',
+            },
+          },
+        },
+      );
+      await reachOfflineGate(tester, triage: triage);
+      when(
+        () => mockDb.pendingFor(
+          patientId: any(named: 'patientId'),
+          deviceUid: any(named: 'deviceUid'),
+        ),
+      ).thenAnswer((_) async => _pendingRow(pending));
+      when(() => mockDb.getChipStatus(any())).thenAnswer((_) async => null);
+      ReadNfcScreen.overrideReadHwbChip =
+          ({required String alertMessage}) async => const HwbChipReadResult(
+            uid: 'HWB-GUARDIAN-01',
+            kind: HwbChipKind.guardian,
+            guardianRecord: <String, dynamic>{'patientId': 'p-hermano'},
+          );
+      await tester.tap(find.byIcon(Icons.nfc));
+      await tester.pumpAndSettle();
+
+      final PatientProfileScreen profile = tester.widget<PatientProfileScreen>(
+        find.byType(PatientProfileScreen),
+      );
+      expect(profile.patient.patientId, 'p-minor-01');
+      expect(profile.readOnly, isFalse);
+      expect(profile.offline, isTrue);
+      expect(find.text(notice), findsNothing);
+      expect(
+        find.text(AppStrings.forTesting('es').pendingCopyUnsent),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('una copia que no nombra ningún dispositivo del paciente '
         'tampoco se usa', (tester) async {
       final profile = await scanGuardianWithCopy(tester, <String, dynamic>{
@@ -2627,3 +2687,21 @@ Future<void> _reachOfflineGateWith(
   await tester.tap(find.byIcon(Icons.nfc));
   await tester.pumpAndSettle();
 }
+
+final UserSession _nurse = UserSession(
+  id: 'nurse-1',
+  email: 'nurse@example.org',
+  fullName: 'Enfermera Prueba',
+  role: UserRole.nurse,
+  organizationId: 'org-1',
+);
+
+LocalPatientEntry _pendingRow(PatientFullRecord r) => LocalPatientEntry(
+  patientId: r.patientId,
+  deviceUid: r.deviceUid,
+  patientName: 'A. G.',
+  recordJson: jsonEncode(r.toJson()),
+  isSynced: false,
+  createdAt: '2026-12-01T10:00:00Z',
+  ownerUserId: _nurse.id,
+);
