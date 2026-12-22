@@ -1,10 +1,17 @@
 // lib/src/features/nfc/presentation/profile/sheets/edit_vital_signs_helpers.dart
 
+/// A measure in full: at least [minDecimals], and as many more as it has.
+/// Rounding it here would save the rounded value back (7.85 kg became 7.8).
+String measureText(double value, {int minDecimals = 0}) {
+  final String fixed = value.toStringAsFixed(minDecimals);
+  return double.parse(fixed) == value ? fixed : value.toString();
+}
+
 String weightInitText(double? weight) =>
-    weight != null ? weight.toStringAsFixed(1) : '';
+    weight != null ? measureText(weight, minDecimals: 1) : '';
 
 String heightInitText(double? height) =>
-    height != null ? height.toStringAsFixed(0) : '';
+    height != null ? measureText(height) : '';
 
 double? parseWeight(String text) =>
     double.tryParse(text.trim().replaceAll(',', '.'));
@@ -21,10 +28,10 @@ bool showPreviousWeight(double? previousWeight) => previousWeight != null;
 bool showPreviousHeight(double? previousHeight) => previousHeight != null;
 
 String previousWeightText(String previousLabel, double previousWeight) =>
-    '$previousLabel: ${previousWeight.toStringAsFixed(1)} kg';
+    '$previousLabel: ${measureText(previousWeight, minDecimals: 1)} kg';
 
 String previousHeightText(String previousLabel, double previousHeight) =>
-    '$previousLabel: ${previousHeight.toStringAsFixed(0)} cm';
+    '$previousLabel: ${measureText(previousHeight)} cm';
 
 String weightErrorMessage({required bool isEs}) => isEs
     ? 'El peso debe estar entre 0.2 kg y 350 kg'
@@ -35,9 +42,9 @@ String heightErrorMessage({required bool isEs}) => isEs
     : 'Height must be between 20 cm and 250 cm';
 
 String muacInitText(double? muac) =>
-    muac != null ? muac.toStringAsFixed(1) : '';
+    muac != null ? measureText(muac, minDecimals: 1) : '';
 
 bool showPreviousMuac(double? previousMuac) => previousMuac != null;
 
 String previousMuacText(String previousLabel, double previousMuac) =>
-    '$previousLabel: ${previousMuac.toStringAsFixed(1)} cm';
+    '$previousLabel: ${measureText(previousMuac, minDecimals: 1)} cm';

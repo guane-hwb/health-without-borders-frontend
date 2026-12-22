@@ -132,10 +132,12 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
       final user = AppScope.of(context).authRepository.currentUser;
       if (user != null) {
         const validDocTypes = {'CC', 'CE', 'PA', 'TI', 'RC', 'MS'};
-        if (validDocTypes.contains(user.documentType)) {
-          _practitionerDocType = user.documentType;
-        }
-        if (_practitionerDocCtrl.text.isEmpty &&
+        // The number goes only with its own type: with another one it would
+        // be filed as a CC.
+        final bool knownDocType = validDocTypes.contains(user.documentType);
+        if (knownDocType) _practitionerDocType = user.documentType;
+        if (knownDocType &&
+            _practitionerDocCtrl.text.isEmpty &&
             _hasValidDocumentNumber(user.documentNumber)) {
           _practitionerDocCtrl.text = user.documentNumber!.trim();
         }

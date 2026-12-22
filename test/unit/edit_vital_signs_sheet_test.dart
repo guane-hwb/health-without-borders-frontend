@@ -31,9 +31,9 @@ void main() {
     });
 
     test(
-      'rounds weights with multiple fractional digits to exactly 1 decimal place',
+      'keeps every decimal of a weight: rounding it would save it rounded',
       () {
-        expect(weightInitText(72.567), equals('72.6'));
+        expect(weightInitText(72.567), equals('72.567'));
       },
     );
 
@@ -54,8 +54,8 @@ void main() {
       expect(heightInitText(50.0), equals('50'));
     });
 
-    test('180.5 → "181" (standard mathematical rounding constraints)', () {
-      expect(heightInitText(180.5), equals('181'));
+    test('180.5 → "180.5", not rounded to 181', () {
+      expect(heightInitText(180.5), equals('180.5'));
     });
 
     test('0.0 → "0"', () {
@@ -318,25 +318,19 @@ void main() {
       expect(previousHeightText('Previous', 165.0), equals('Previous: 165 cm'));
     });
 
-    test(
-      'historical weight values are rendered preserving exactly 1 trailing decimal component',
-      () {
-        expect(
-          previousWeightText('Anterior', 72.567),
-          equals('Anterior: 72.6 kg'),
-        );
-      },
-    );
+    test('historical weight values are rendered as recorded, not rounded', () {
+      expect(
+        previousWeightText('Anterior', 72.567),
+        equals('Anterior: 72.567 kg'),
+      );
+    });
 
-    test(
-      'historical height values are rendered rounding fractions into integers',
-      () {
-        expect(
-          previousHeightText('Anterior', 170.7),
-          equals('Anterior: 171 cm'),
-        );
-      },
-    );
+    test('historical height values are rendered as recorded, not rounded', () {
+      expect(
+        previousHeightText('Anterior', 170.7),
+        equals('Anterior: 170.7 cm'),
+      );
+    });
   });
 
   group('EditVitalSignsSheet — Unsaved Changes Evaluation', () {

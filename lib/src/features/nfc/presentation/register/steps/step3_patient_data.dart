@@ -169,16 +169,10 @@ class _Step3State extends State<Step3PatientData> {
     text: widget.draft.ethnicCommunity ?? '',
   );
   late final _weight = TextEditingController(
-    text: widget.draft.weight != null
-        ? (widget.draft.weight! % 1 == 0
-              ? widget.draft.weight!.toInt().toString()
-              : widget.draft.weight!.toString())
-        : '',
+    text: widget.draft.weight != null ? measureText(widget.draft.weight!) : '',
   );
   late final _height = TextEditingController(
-    text: widget.draft.height != null
-        ? widget.draft.height!.toInt().toString()
-        : '',
+    text: widget.draft.height != null ? measureText(widget.draft.height!) : '',
   );
   late final _muac = TextEditingController(
     text: muacInitText(widget.draft.muac),

@@ -141,6 +141,46 @@ void main() {
     );
   });
 
+  group('la edad de un niño pequeño va en meses', () {
+    String isoMonthsAgo(int months) {
+      final DateTime now = DateTime.now();
+      final DateTime dob = DateTime(now.year, now.month - months, 1);
+      return '${dob.year}-${dob.month.toString().padLeft(2, '0')}-01';
+    }
+
+    for (final int months in <int>[4, 23]) {
+      testWidgets('$months meses, en las dos cabeceras', (tester) async {
+        final patient = _samplePatient(dob: isoMonthsAgo(months));
+        await tester.pumpWidget(
+          _wrap(
+            Column(
+              children: [
+                ProfileHeader(
+                  patient: patient,
+                  hasUnsyncedChanges: false,
+                  onBack: () {},
+                  isSyncing: false,
+                  onSync: () {},
+                ),
+                ProfileHeaderDetails(
+                  patient: patient,
+                  hasUnsyncedChanges: false,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining('$months meses · Femenino'),
+          findsNWidgets(2),
+        );
+        expect(find.textContaining('años'), findsNothing);
+      });
+    }
+  });
+
   group('ProfileHeaderDetails', () {
     testWidgets(
       'renderiza avatar, edad, documento y aviso de cambios sin sincronizar',

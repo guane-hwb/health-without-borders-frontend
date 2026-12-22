@@ -5,6 +5,7 @@ import '../../../../../design/tokens/app_colors.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../domain/muac.dart';
 import '../../../domain/register_draft.dart';
+import '../../profile/sheets/edit_vital_signs_helpers.dart';
 import '../../profile/widgets/muac_risk_badge.dart' show muacRiskStyle;
 
 class Step5Review extends StatefulWidget {
@@ -112,7 +113,8 @@ class _Step5State extends State<Step5Review> {
           'F': s.sexFemale,
           'I': s.sexIndeterminate,
         }[d.biologicalSex] ??
-        d.biologicalSex ?? '—';
+        d.biologicalSex ??
+        '—';
 
     final zoneLabel = d.zone == '02' ? s.zoneRural : s.zoneUrban;
 
@@ -221,7 +223,7 @@ class _Step5State extends State<Step5Review> {
                   if (d.muac != null)
                     _kv(
                       s.muacShort,
-                      '${d.muac!.toStringAsFixed(1)} cm · '
+                      '${measureText(d.muac!, minDecimals: 1)} cm · '
                       '${muacRiskStyle(s, classifyMuac(d.muac!)).label}',
                     ),
                   _kv(

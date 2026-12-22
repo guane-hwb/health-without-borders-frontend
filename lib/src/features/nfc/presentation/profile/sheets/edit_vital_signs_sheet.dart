@@ -185,8 +185,10 @@ class _EditVitalSignsSheetState extends State<EditVitalSignsSheet> {
     final wText = _weightCtrl.text;
     final hText = _heightCtrl.text;
 
-    double? w;
-    if (wText.trim().isNotEmpty) {
+    // What was not touched goes back as it came, whatever its value.
+    final bool weightUntouched = wText.trim() == _initialWeightText;
+    double? w = weightUntouched ? widget.weight : null;
+    if (!weightUntouched && wText.trim().isNotEmpty) {
       w = helpers.parseWeight(wText);
       if (w == null || !helpers.isWeightInRange(w)) {
         setState(() {
@@ -196,8 +198,9 @@ class _EditVitalSignsSheetState extends State<EditVitalSignsSheet> {
       }
     }
 
-    double? h;
-    if (hText.trim().isNotEmpty) {
+    final bool heightUntouched = hText.trim() == _initialHeightText;
+    double? h = heightUntouched ? widget.height : null;
+    if (!heightUntouched && hText.trim().isNotEmpty) {
       h = helpers.parseHeight(hText);
       if (h == null || !helpers.isHeightInRange(h)) {
         setState(() {
@@ -208,8 +211,9 @@ class _EditVitalSignsSheetState extends State<EditVitalSignsSheet> {
     }
 
     final mText = _muacCtrl.text;
-    double? m;
-    if (mText.trim().isNotEmpty) {
+    final bool muacUntouched = mText.trim() == _initialMuacText;
+    double? m = muacUntouched ? widget.muac : null;
+    if (!muacUntouched && mText.trim().isNotEmpty) {
       m = parseMuac(mText);
       if (m == null || !isMuacInRange(m)) {
         setState(() {

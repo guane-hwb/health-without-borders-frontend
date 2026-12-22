@@ -478,11 +478,23 @@ class AppStrings {
   String get yearsOldSuffix => _get('yearsOldSuffix');
   String get monthOldSingle => _get('monthOldSingle');
   String get monthsOldSuffix => _get('monthsOldSuffix');
+  String dayCount(int days) =>
+      '$days ${_get(days == 1 ? 'daySingle' : 'dayPlural')}';
+
   String formatAge(DateTime dob, {DateTime? now}) {
     final ref = now ?? DateTime.now();
     int months = (ref.year - dob.year) * 12 + (ref.month - dob.month);
     if (ref.day < dob.day) months--;
     if (months < 0) months = 0;
+    if (months == 0) {
+      // Calendar days, so a clock change does not take one away.
+      final int days = DateTime.utc(
+        ref.year,
+        ref.month,
+        ref.day,
+      ).difference(DateTime.utc(dob.year, dob.month, dob.day)).inDays;
+      return dayCount(days < 0 ? 0 : days);
+    }
     if (months < 24) {
       return '$months ${months == 1 ? monthOldSingle : monthsOldSuffix}';
     }
@@ -1218,6 +1230,8 @@ class AppStrings {
     'exit': 'Salir',
     'tabSummary': 'Resumen',
     'yearsOldSuffix': 'años',
+    'daySingle': 'día',
+    'dayPlural': 'días',
     'monthOldSingle': 'mes',
     'monthsOldSuffix': 'meses',
     'noAllergiesRegistered': 'Sin alergias registradas.',
@@ -1949,6 +1963,8 @@ class AppStrings {
     'exit': 'Exit',
     'tabSummary': 'Summary',
     'yearsOldSuffix': 'yrs',
+    'daySingle': 'day',
+    'dayPlural': 'days',
     'monthOldSingle': 'mo',
     'monthsOldSuffix': 'mos',
     'noAllergiesRegistered': 'No allergies registered.',

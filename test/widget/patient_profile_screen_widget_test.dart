@@ -1344,7 +1344,8 @@ void main() {
           final dobStr =
               '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
           await _pumpScreen(tester, _record(info: _info(dob: dobStr)));
-          expect(find.textContaining('0 años'), findsAtLeastNWidgets(1));
+          expect(find.textContaining('0 días'), findsAtLeastNWidgets(1));
+          expect(find.textContaining('0 años'), findsNothing);
         },
       );
 
