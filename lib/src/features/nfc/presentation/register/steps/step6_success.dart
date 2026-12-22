@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../../design/tokens/app_colors.dart';
 import '../../../domain/patient_record.dart';
 import '../../../../../core/i18n/app_strings.dart';
+import '../../../domain/document_types.dart';
 
 /// A device a registration writes at the end. With two guardians each one
 /// has its number; with one, it has none.
@@ -125,6 +126,20 @@ class Step6Success extends StatelessWidget {
             ),
           ),
         ),
+        if (isProvisionalDocumentNumber(
+          patient.patientInfo.identification.documentNumber,
+        )) ...[
+          const SizedBox(height: 12),
+          _ActivityRow(
+            icon: Icons.edit_note,
+            iconColor: warning,
+            bgColor: warning.withValues(alpha: 0.1),
+            title:
+                '${s.provisionalCodeLabel}: '
+                '${patient.patientInfo.identification.documentNumber}',
+            subtitle: s.provisionalCodeHint,
+          ),
+        ],
 
         const SizedBox(height: 22),
 

@@ -9,6 +9,7 @@ import '../../../../core/utils/app_logger.dart';
 import '../../../../design/tokens/app_colors.dart';
 import '../../../auth/domain/user_session.dart';
 import '../../domain/patient_record.dart';
+import '../../domain/document_types.dart';
 
 DateTime? tryParsePatientDate(String dob) {
   try {
@@ -94,12 +95,24 @@ String docTypeLabel(AppStrings s, String documentType) {
     'PT': s.docTypePT,
     'MS': s.docTypeMS,
     'AS': s.docTypeAS,
+    kNoDocumentType: s.docTypeSI,
     'SC': s.isEs ? 'Salvoconducto' : 'Safe-conduct',
     'CN': s.isEs ? 'Cert. Nacido Vivo' : 'Live Birth Cert.',
     'DE': s.isEs ? 'Doc. Extranjero' : 'Foreign ID',
   };
   return map[documentType] ?? (documentType.isNotEmpty ? documentType : '—');
 }
+
+/// The documents a guardian can choose, plus [current] when an older record has
+/// another one.
+Map<String, String> guardianDocTypeOptions(AppStrings s, String current) =>
+    <String, String>{
+      for (final String code in <String>[
+        ...kGuardianDocTypes,
+        if (!kGuardianDocTypes.contains(current)) current,
+      ])
+        code: docTypeLabel(s, code),
+    };
 
 String relLabel(AppStrings s, String relationshipCode) {
   return <String, String>{

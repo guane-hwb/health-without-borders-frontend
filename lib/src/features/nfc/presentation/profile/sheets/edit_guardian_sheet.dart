@@ -9,6 +9,8 @@ import '../../../domain/guardian_identity.dart';
 import '../../../domain/patient_record.dart';
 import '../../../../legal/consent_signature.dart';
 import '../../../../legal/privacy_policy.dart';
+import '../../../domain/document_types.dart';
+import '../patient_profile_helpers.dart' show guardianDocTypeOptions;
 
 const _kEnabledBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -97,7 +99,9 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
     _initialRelationship = widget.guardian.relationship;
     _initialRelOther = widget.guardian.relationshipOther ?? '';
     _initialDocType =
-        widget.guardian.docType ?? widget.guardian.documentType ?? 'CC';
+        widget.guardian.docType ??
+        widget.guardian.documentType ??
+        (_initialDocNumber.isEmpty ? kNoDocumentType : 'CC');
 
     _nameCtrl = TextEditingController(text: _initialName);
     _phoneCtrl = TextEditingController(text: _initialPhone);
@@ -143,7 +147,9 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
         : null,
     phone: _phoneCtrl.text.trim(),
     docType: _selectedDocType,
-    docNumber: _docNumberCtrl.text.trim().isEmpty
+    docNumber:
+        _selectedDocType == kNoDocumentType ||
+            _docNumberCtrl.text.trim().isEmpty
         ? null
         : _docNumberCtrl.text.trim(),
     deviceUid: widget.guardian.deviceUid,
@@ -299,7 +305,7 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    final docTypes = {'CC': s.docTypeCC, 'CE': s.docTypeCE};
+    final docTypes = guardianDocTypeOptions(s, _selectedDocType);
 
     final dynamicTitle = widget.guardianIndex == 1
         ? (isEs ? 'Editar Cuidador Principal' : 'Edit Primary Guardian')
@@ -472,23 +478,24 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
                     options: docTypes,
                     onChanged: (v) => setState(() => _selectedDocType = v),
                   ),
-                  const SizedBox(height: 14),
-
-                  _ValidatedField(
-                    label: s.documentNumberLabel,
-                    controller: _docNumberCtrl,
-                    hint: 'Ej. 1234567890',
-                    prefixIcon: Icons.badge_outlined,
-                    keyboardType: TextInputType.number,
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return isEs
-                            ? 'El documento es obligatorio'
-                            : 'Document number is required';
-                      }
-                      return null;
-                    },
-                  ),
+                  if (_selectedDocType != kNoDocumentType) ...[
+                    const SizedBox(height: 14),
+                    _ValidatedField(
+                      label: s.documentNumberLabel,
+                      controller: _docNumberCtrl,
+                      hint: 'Ej. 1234567890',
+                      prefixIcon: Icons.badge_outlined,
+                      keyboardType: TextInputType.text,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) {
+                          return isEs
+                              ? 'El documento es obligatorio'
+                              : 'Document number is required';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
                   if (_isIdentityChanged) ...[

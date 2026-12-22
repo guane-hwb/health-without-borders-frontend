@@ -14,6 +14,7 @@ import '../widgets/nfc_uid_field.dart';
 import '../widgets/validation_feedback.dart';
 import '../../profile/sheets/edit_vital_signs_helpers.dart';
 import '../../profile/widgets/muac_risk_badge.dart';
+import '../../../domain/document_types.dart';
 
 const _kEnabledBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -149,7 +150,21 @@ class Step3PatientData extends StatefulWidget {
 }
 
 class _Step3State extends State<Step3PatientData> {
-  late final _docNum = TextEditingController(text: widget.draft.documentNumber);
+  late final _docNum = TextEditingController(
+    text: isProvisionalDocumentNumber(widget.draft.documentNumber)
+        ? ''
+        : widget.draft.documentNumber,
+  );
+
+  /// The code for a patient without a document. The same one if they come back
+  /// to this step: the family may already have written it down.
+  late final String _provisionalCode =
+      isProvisionalDocumentNumber(widget.draft.documentNumber)
+      ? widget.draft.documentNumber
+      : newProvisionalDocumentNumber();
+
+  bool get _withoutDocument =>
+      kUnidentifiedPatientDocTypes.contains(widget.draft.documentType);
   late final _firstName = TextEditingController(text: widget.draft.firstName);
   late final _secondName = TextEditingController(
     text: widget.draft.secondName ?? '',
@@ -385,7 +400,9 @@ class _Step3State extends State<Step3PatientData> {
     }
 
     requireText(_PatientField.uid, _patientUid, s.patientNfcDevice);
-    requireText(_PatientField.docNum, _docNum, s.documentNumberLabel);
+    if (!_withoutDocument) {
+      requireText(_PatientField.docNum, _docNum, s.documentNumberLabel);
+    }
     requireText(_PatientField.firstName, _firstName, s.firstNameLabel);
     requireText(_PatientField.firstLast, _firstLast, s.lastNameLabel);
     if (widget.draft.dob == null) {
@@ -411,7 +428,7 @@ class _Step3State extends State<Step3PatientData> {
     requireText(_PatientField.city, _city, s.municipality);
     requireText(_PatientField.state, _stateCtrl, s.department);
 
-    final docError = _docNumberError(isEs);
+    final docError = _withoutDocument ? null : _docNumberError(isEs);
     if (docError != null) reject(_PatientField.docNum, docError);
 
     final natCode = widget.draft.nationalityCode;
@@ -481,7 +498,9 @@ class _Step3State extends State<Step3PatientData> {
     d.deviceUid = _patientUid.text.trim().isEmpty
         ? null
         : _patientUid.text.trim();
-    d.documentNumber = _docNum.text.trim();
+    d.documentNumber = _withoutDocument
+        ? _provisionalCode
+        : _docNum.text.trim();
     d.firstName = _firstName.text.trim();
     d.secondName = _secondName.text.trim().isEmpty
         ? null
@@ -729,26 +748,44 @@ class _Step3State extends State<Step3PatientData> {
                           items: docTypes,
                           required: true,
                           onChanged: (v) {
-                            if (v != null) setState(() => d.documentType = v);
+                            if (v == null) return;
+                            setState(() {
+                              d.documentType = v;
+                              if (_withoutDocument) {
+                                _fieldErrors.remove(_PatientField.docNum);
+                              }
+                            });
                           },
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: LabeledTextField(
-                          label: s.documentNumberLabel,
-                          controller: _docNum,
-                          hint: 'Ej. 1098765432',
-                          requiredField: true,
-                          keyboardType: TextInputType.text,
-                          errorText: _fieldErrors[_PatientField.docNum],
-                          focusNode: _focus[_PatientField.docNum],
-                          onChanged: (_) =>
-                              _clearFieldError(_PatientField.docNum),
-                        ),
+                        child: _withoutDocument
+                            ? _ProvisionalCode(code: _provisionalCode)
+                            : LabeledTextField(
+                                label: s.documentNumberLabel,
+                                controller: _docNum,
+                                hint: 'Ej. 1098765432',
+                                requiredField: true,
+                                keyboardType: TextInputType.text,
+                                errorText: _fieldErrors[_PatientField.docNum],
+                                focusNode: _focus[_PatientField.docNum],
+                                onChanged: (_) =>
+                                    _clearFieldError(_PatientField.docNum),
+                              ),
                       ),
                     ],
                   ),
+                  if (_withoutDocument) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      s.provisionalCodeHint,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1302,6 +1339,37 @@ class _StyledDropdownState<T> extends State<_StyledDropdown<T>> {
       ],
     );
   }
+}
+
+class _ProvisionalCode extends StatelessWidget {
+  const _ProvisionalCode({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _buildLabel(AppStrings.of(context).provisionalCodeLabel, false),
+      const SizedBox(height: 6),
+      Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: SelectableText(
+          code,
+          style: _kInputStyle.copyWith(
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _StyledDateField extends StatelessWidget {
