@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../../../shared/widgets/choice_tap.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../core/utils/clinical_time.dart';
 import '../../../../../design/tokens/app_colors.dart';
@@ -390,7 +391,9 @@ class _EditGuardianSheetState extends State<EditGuardianSheet> {
                     runSpacing: 6,
                     children: _relationshipCodes.map((code) {
                       final sel = _relationship == code;
-                      return GestureDetector(
+                      return ChoiceTap(
+                        selected: sel,
+                        borderRadius: BorderRadius.circular(20),
                         onTap: () => setState(() {
                           _relationship = code;
                           if (code != '05') {
