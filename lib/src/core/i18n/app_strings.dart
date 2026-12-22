@@ -289,6 +289,17 @@ class AppStrings {
 
   // ── Sync ────────────────────────────────────────────────────────────────
   String get syncTitle => _get('syncTitle');
+  String get correctIdentity => _get('correctIdentity');
+  String get correctIdentityTitle => _get('correctIdentityTitle');
+  String get correctIdentityHelp => _get('correctIdentityHelp');
+  String get correctIdentitySave => _get('correctIdentitySave');
+  String get correctIdentitySaved => _get('correctIdentitySaved');
+  String get correctIdentityAlreadySent => _get('correctIdentityAlreadySent');
+  String get correctIdentityFailed => _get('correctIdentityFailed');
+  String get correctIdentityMinorWithoutGuardian =>
+      _get('correctIdentityMinorWithoutGuardian');
+  String get duplicateIdentityWhatToDo => _get('duplicateIdentityWhatToDo');
+  String get documentNumberInvalid => _get('documentNumberInvalid');
   String get pendingCopyUnsent => _get('pendingCopyUnsent');
   String get pendingCopyRejected => _get('pendingCopyRejected');
   String get pendingCopyOtherUser => _get('pendingCopyOtherUser');
@@ -1018,6 +1029,26 @@ class AppStrings {
 
     // Sync
     'syncTitle': 'Pendientes por sincronizar',
+    'correctIdentity': 'Corregir datos',
+    'correctIdentityTitle': 'Corregir datos del paciente',
+    'correctIdentityHelp':
+        'Este registro aún no ha llegado al servidor. Después de enviarlo, '
+        'estos datos ya no se pueden cambiar desde la app.',
+    'correctIdentitySave': 'Guardar y enviar',
+    'correctIdentitySaved':
+        'Datos corregidos. Los dispositivos del paciente y del cuidador tienen '
+        'los datos anteriores: actualícelos desde el perfil.',
+    'correctIdentityAlreadySent':
+        'Este registro ya se envió: sus datos no se cambiaron.',
+    'correctIdentityFailed':
+        'No se pudieron guardar los datos corregidos. Intente de nuevo.',
+    'correctIdentityMinorWithoutGuardian':
+        'Con esta fecha es menor de edad, y el registro no tiene cuidador.',
+    'duplicateIdentityWhatToDo':
+        'Si el número está mal escrito, corríjalo aquí. Si es la misma '
+        'persona, búsquela y registre la atención en su perfil.',
+    'documentNumberInvalid':
+        'Número de documento inválido (5 a 20 caracteres, sin símbolos)',
     'pendingCopyUnsent':
         'Este paciente tiene cambios sin enviar. Se muestra la copia de este '
         'dispositivo: puede no incluir lo registrado en otros equipos.',
@@ -1769,6 +1800,27 @@ class AppStrings {
 
     // Sync
     'syncTitle': 'Sync Queue',
+    'correctIdentity': 'Correct data',
+    'correctIdentityTitle': 'Correct patient data',
+    'correctIdentityHelp':
+        'This record has not reached the server yet. Once it is sent, this '
+        'data can no longer be changed from the app.',
+    'correctIdentitySave': 'Save and send',
+    'correctIdentitySaved':
+        'Data corrected. The patient and guardian devices still hold the '
+        'previous data: update them from the profile.',
+    'correctIdentityAlreadySent':
+        'This record was already sent: its data was not changed.',
+    'correctIdentityFailed':
+        'The corrected data could not be saved. Try again.',
+    'correctIdentityMinorWithoutGuardian':
+        'With this date the patient is a minor, and the record has no '
+        'guardian.',
+    'duplicateIdentityWhatToDo':
+        'If the number is misspelled, correct it here. If it is the same '
+        'person, search for them and record the care in their profile.',
+    'documentNumberInvalid':
+        'Invalid document number (5 to 20 characters, no symbols)',
     'pendingCopyUnsent':
         'This patient has unsent changes. This device\'s copy is shown: it may '
         'not include what was recorded on other devices.',

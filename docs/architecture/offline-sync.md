@@ -163,6 +163,15 @@ vaccines and signed consent that only the pending row holds
 (`withPendingData`), and refuses to save over another user's row. Allergies and
 background are not joined, because the user can remove them.
 
+### Correcting a record the server does not have
+
+The server never changes a patient's identity in a sync. Until it has the
+patient (the record carries no `recordVersion`), the sync queue offers
+**Correct data**: document, names, birth date and sex. It saves the record
+again, which clears the error, marks both chips for rewriting and sends it. It
+is the way out of a `duplicate_identity` caused by a misspelled number. After
+the first sync there is no way to correct it from the app.
+
 #### Operational Policy & Resolution Path (Pilot Protocol)
 In clinical field missions with staff turnover, pending records left behind by a previous professional are handled as follows:
 1. **Field Handover Protocol:** Before rotating tablets or swapping brigade shifts, staff must perform a manual sync (`Sync all`) while connectivity is available.
