@@ -356,7 +356,7 @@ void main() {
   });
 
   group('Card Antecedentes — con ítems', () {
-    testWidgets('muestra "1 ítems" para 1 alergia', (tester) async {
+    testWidgets('muestra "1 ítem" para 1 alergia', (tester) async {
       configureMobileScreenSize(tester);
       await tester.pumpWidget(
         buildTestApp(
@@ -367,7 +367,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final itemText = find.text('1 ítems');
+      final itemText = find.text('1 ítem');
       await tester.ensureVisible(itemText);
       expect(itemText, findsOneWidget);
     });
@@ -629,7 +629,7 @@ void main() {
       expect(noGuardianText, findsOneWidget);
     });
 
-    testWidgets('muestra "1 items" para 1 alergia en inglés', (tester) async {
+    testWidgets('muestra "1 item" para 1 alergia en inglés', (tester) async {
       configureMobileScreenSize(tester);
       await tester.pumpWidget(
         buildTestApp(
@@ -641,7 +641,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final itemText = find.text('1 items');
+      final itemText = find.text('1 item');
       await tester.ensureVisible(itemText);
       expect(itemText, findsOneWidget);
     });

@@ -72,6 +72,7 @@ const String _hintAdminAt = 'Ej: Brigada Frontera Cúcuta';
 PatientFullRecord _fakePatient({
   String name = 'Ana García',
   List<AllergyInfo> allergies = const [],
+  String biologicalSex = 'F',
 }) => PatientFullRecord(
   patientId: 'P001',
   deviceUid: 'UID-001',
@@ -83,7 +84,7 @@ PatientFullRecord _fakePatient({
     firstLastName: name.split(' ').length > 1 ? name.split(' ').last : name,
     firstName: name.split(' ').first,
     dob: '2010-05-01',
-    biologicalSex: 'F',
+    biologicalSex: biologicalSex,
     address: Address(city: 'Bogotá', state: 'Cundinamarca'),
   ),
   guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
@@ -471,16 +472,16 @@ void main() {
       await tester.pumpWidget(_buildApp(patient: _fakePatient()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Completado'), findsOneWidget);
-      expect(find.text('Rehusada por paciente'), findsOneWidget);
-      expect(find.text('No administrada (justificar)'), findsOneWidget);
+      expect(find.text('Aplicada'), findsOneWidget);
+      expect(find.text('Rehusada'), findsOneWidget);
+      expect(find.text('No administrada'), findsOneWidget);
     });
 
     testWidgets('tapping a status option selects it', (tester) async {
       await tester.pumpWidget(_buildApp(patient: _fakePatient()));
       await tester.pumpAndSettle();
 
-      final rehusada = find.text('Rehusada por paciente');
+      final rehusada = find.text('Rehusada');
       await tester.ensureVisible(rehusada);
       await tester.tap(rehusada);
       await tester.pump();
@@ -620,6 +621,7 @@ void main() {
         final scope = _defaultScope();
         final session = _MockUserSession();
         when(() => session.id).thenReturn('capture-user-id');
+        when(() => session.fullName).thenReturn('Ana Ruiz');
         when(
           () => session.organizationId,
         ).thenReturn('capture-organization-id');
@@ -811,6 +813,67 @@ void main() {
     });
   });
 
+  group('Datos de la sesión y del paciente', () {
+    AppScope nurseScope() {
+      final scope = _defaultScope();
+      when(() => scope.authRepository.currentUser).thenReturn(
+        UserSession(
+          id: 'u1',
+          email: 'nurse@example.com',
+          fullName: 'Ana Ruiz',
+          role: UserRole.nurse,
+          organizationId: 'org-1',
+          organizationName: 'Brigada Ficticia Uribia',
+        ),
+      );
+      return scope;
+    }
+
+    testWidgets('rellena quién y dónde: una vacuna frecuente no pide teclado', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildApp(patient: _fakePatient(), scope: nurseScope()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ana Ruiz'), findsOneWidget);
+      expect(find.text('Brigada Ficticia Uribia'), findsOneWidget);
+
+      await tester.tap(find.text('BCG (Tuberculosis)'));
+      await tester.pump();
+      final button = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Guardar vacuna'),
+      );
+      expect(button.onPressed, isNotNull);
+    });
+
+    testWidgets('lo rellenado por la app no cuenta como cambio al salir', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildApp(patient: _fakePatient(), scope: nurseScope(), pushed: true),
+      );
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AddVaccineScreen), findsNothing);
+    });
+
+    testWidgets('el sexo indeterminado no se presenta como femenino', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildApp(patient: _fakePatient(biologicalSex: 'I')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Indeterminado'), findsOneWidget);
+      expect(find.textContaining('Femenino'), findsNothing);
+    });
+  });
+
   group('Verificación de Internacionalización Multiidioma (i18n)', () {
     testWidgets('Renders all fields in English when locale is set to "en"', (
       tester,
@@ -835,7 +898,7 @@ void main() {
 
         expect(find.text('Oral Polio (OPV)'), findsOneWidget);
         expect(find.text('MMR (Measles, Mumps, Rubella)'), findsOneWidget);
-        expect(find.text('Refused by patient'), findsOneWidget);
+        expect(find.text('Refused'), findsOneWidget);
       },
     );
   });
@@ -1240,7 +1303,7 @@ void main() {
     testWidgets('un estado elegido detiene el retroceso del sistema y '
         '«Descartar» sale', (tester) async {
       await _openPushed(tester);
-      final rehusada = find.text('Rehusada por paciente');
+      final rehusada = find.text('Rehusada');
       await tester.ensureVisible(rehusada);
       await tester.tap(rehusada);
       await tester.pump();

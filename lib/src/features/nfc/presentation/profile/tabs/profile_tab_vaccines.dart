@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../../design/tokens/app_colors.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../domain/patient_record.dart';
+import '../../../domain/vaccine_catalog.dart';
 import '../shared/profile_card.dart';
 
 class ProfileTabVaccines extends StatelessWidget {
@@ -23,6 +24,8 @@ class ProfileTabVaccines extends StatelessWidget {
     final s = AppStrings.of(context);
     final items = [...draft.vaccinationRecord]
       ..sort((a, b) => a.date.compareTo(b.date));
+    final int given = items.where((v) => v.wasGiven).length;
+    final int notGiven = items.length - given;
 
     return Stack(
       children: [
@@ -37,13 +40,16 @@ class ProfileTabVaccines extends StatelessWidget {
                   color: AppColors.primary,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '${s.vaccineSchemeTitle.toUpperCase()} · ${items.length} ${items.length == 1 ? s.vaccineLabelSingle.toUpperCase() : s.vaccineLabelPlural.toUpperCase()}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                    letterSpacing: 0.5,
+                Expanded(
+                  child: Text(
+                    '${s.vaccineSchemeTitle.toUpperCase()} · $given ${given == 1 ? s.vaccineLabelSingle.toUpperCase() : s.vaccineLabelPlural.toUpperCase()}'
+                    '${notGiven == 0 ? '' : ' · ${s.vaccinesNotGiven.toUpperCase()}: $notGiven'}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ],
@@ -144,6 +150,15 @@ class _VaccineCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final (Color color, IconData icon) = switch (item.status) {
+      'completed' => (AppColors.success, Icons.vaccines),
+      'refused' => (AppColors.warningStrong, Icons.block),
+      'not_given' => (AppColors.warningStrong, Icons.do_not_disturb_on),
+      _ => (AppColors.warningStrong, Icons.help_outline),
+    };
+    final String dose = item.dose == boosterDose
+        ? s.boosterLabel
+        : '${s.doseLabel} ${item.dose}';
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
@@ -156,14 +171,10 @@ class _VaccineCard extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
-                Icons.vaccines,
-                size: 18,
-                color: AppColors.success,
-              ),
+              child: Icon(icon, size: 18, color: color),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -179,7 +190,16 @@ class _VaccineCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${s.doseLabel} ${item.dose} · ${_formattedDate(context)} · CVX ${item.vaccineCode}',
+                    s.vaccineStatus(item.status),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: item.wasGiven ? AppColors.textSecondary : color,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '$dose · ${_formattedDate(context)} · CVX ${item.vaccineCode}',
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.textSecondary,
@@ -197,7 +217,7 @@ class _VaccineCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (item.status == 'completed')
+            if (item.wasGiven)
               const Icon(
                 Icons.check_circle,
                 size: 20,

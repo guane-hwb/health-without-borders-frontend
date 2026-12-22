@@ -1022,6 +1022,9 @@ class VaccinationRecordItem {
   final String status;
   final String? vaccinationId;
 
+  /// The child received it. Refused and not given doses are in the list too.
+  bool get wasGiven => status == 'completed';
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     if (vaccinationId != null) 'vaccinationId': vaccinationId,
     'date': date,

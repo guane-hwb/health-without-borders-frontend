@@ -14,6 +14,8 @@ import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/discard_changes_dialog.dart';
 import '../../../shared/widgets/form_widgets.dart';
 import '../domain/patient_record.dart';
+import '../domain/vaccine_catalog.dart';
+import 'profile/patient_profile_helpers.dart' show sexLabel;
 import 'shared_read_nfc_header.dart';
 import 'patient_allergy_banner.dart';
 
@@ -81,11 +83,31 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
   /// The day the form opened on; see [_hasUnsavedChanges].
   late String _openedOn;
 
+  bool _prefilled = false;
+  String _prefilledBy = '';
+  String _prefilledAt = '';
+
   @override
   void initState() {
     super.initState();
     _patient = widget.patient;
     _openedOn = _formattedDate;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_prefilled) return;
+    _prefilled = true;
+    _prefillFromSession();
+  }
+
+  /// Who gives it and where, from the session, as the consultation does. Both
+  /// can be changed, for whoever types for another person.
+  void _prefillFromSession() {
+    final user = AppScope.of(context).authRepository.currentUser;
+    _byCtrl.text = _prefilledBy = user?.fullName.trim() ?? '';
+    _atCtrl.text = _prefilledAt = user?.organizationName?.trim() ?? '';
   }
 
   @override
@@ -114,8 +136,8 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
   bool get _hasUnsavedChanges =>
       !_saved &&
       (_formattedDate != _openedOn ||
-          _byCtrl.text.trim().isNotEmpty ||
-          _atCtrl.text.trim().isNotEmpty ||
+          _byCtrl.text.trim() != _prefilledBy ||
+          _atCtrl.text.trim() != _prefilledAt ||
           _status != 'completed' ||
           _entries.any((_VaccineEntry e) => e.hasInput));
 
@@ -477,52 +499,17 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
     final isEs = s.isEs;
 
     final List<_VaccineOption> commonVaccines = [
-      {
-        'name': isEs ? 'BCG (Tuberculosis)' : 'BCG (Tuberculosis)',
-        'code': '19',
-      },
-      {'name': isEs ? 'Hepatitis B' : 'Hepatitis B', 'code': '08'},
-      {
-        'name': isEs ? 'Pentavalente (DPT+HB+Hib)' : 'Pentavalent (DPT+HB+Hib)',
-        'code': '01',
-      },
-      {'name': isEs ? 'Polio oral (VOP)' : 'Oral Polio (OPV)', 'code': '02'},
-      {
-        'name': isEs ? 'Polio inactivada (VIP)' : 'Inactivated Polio (IPV)',
-        'code': '10',
-      },
-      {
-        'name': isEs ? 'Triple Viral (SRP)' : 'MMR (Measles, Mumps, Rubella)',
-        'code': '03',
-      },
-      {'name': isEs ? 'Varicela' : 'Varicella (Chickenpox)', 'code': '21'},
-      {
-        'name': isEs ? 'Influenza pediátrica' : 'Pediatric Influenza',
-        'code': '141',
-      },
-      {'name': isEs ? 'Influenza adulto' : 'Adult Influenza', 'code': '140'},
-      {
-        'name': isEs ? 'Neumococo (PCV13)' : 'Pneumococcal (PCV13)',
-        'code': '133',
-      },
-      {'name': isEs ? 'Rotavirus' : 'Rotavirus', 'code': '116'},
-      {'name': isEs ? 'Meningococo' : 'Meningococcal', 'code': '108'},
-      {'name': isEs ? 'Fiebre amarilla' : 'Yellow fever', 'code': '37'},
-      {'name': isEs ? 'COVID-19' : 'COVID-19', 'code': '213'},
+      for (final VaccineOption v in frequentVaccines)
+        {'name': v.name(isEs: isEs), 'code': v.code},
       {'name': isEs ? 'Otra (especificar)' : 'Other (specify)', 'code': ''},
     ];
 
     final statusOpts = {
-      'completed': s.medStatusCompleted,
-      'refused': isEs ? 'Rehusada por paciente' : 'Refused by patient',
-      'not_given': isEs
-          ? 'No administrada (justificar)'
-          : 'Not given (provide reason)',
+      for (final String status in const ['completed', 'refused', 'not_given'])
+        status: s.vaccineStatus(status),
     };
 
-    final sexLabel = p.patientInfo.biologicalSex == 'M'
-        ? s.sexMale
-        : s.sexFemale;
+    final sex = sexLabel(s, p.patientInfo.biologicalSex);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
@@ -565,7 +552,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                               ? s.formatAge(dobDate)
                               : p.patientInfo.dob;
                           return Text(
-                            '$ageLabel · $sexLabel',
+                            '$ageLabel · $sex',
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.textSecondary,
@@ -925,8 +912,7 @@ class _AddVaccineScreenState extends State<AddVaccineScreen> {
                     ..add(_VaccineEntry());
                   _date = DateTime.now();
                   _openedOn = _formattedDate;
-                  _byCtrl.clear();
-                  _atCtrl.clear();
+                  _prefillFromSession();
                   _status = 'completed';
                 });
                 for (final e in toDispose) {
@@ -1211,12 +1197,12 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (int i = 1; i <= 5; i++)
+                    for (int i = 1; i <= boosterDose; i++)
                       Semantics(
                         button: true,
                         selected: entry.dose == i,
-                        label: i == 5
-                            ? (isEs ? 'Refuerzo' : 'Booster')
+                        label: i == boosterDose
+                            ? s.boosterLabel
                             : '${s.doseLabel} $i',
                         excludeSemantics: true,
                         child: GestureDetector(
@@ -1250,8 +1236,8 @@ class _VaccineEntryCardState extends State<_VaccineEntryCard> {
                               widthFactor: 1,
                               heightFactor: 1,
                               child: Text(
-                                i == 5
-                                    ? (isEs ? 'Refuerzo' : 'Booster')
+                                i == boosterDose
+                                    ? s.boosterLabel
                                     : '${s.doseLabel} $i',
                                 style: TextStyle(
                                   fontSize: 13,

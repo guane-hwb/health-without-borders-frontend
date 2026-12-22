@@ -427,7 +427,7 @@ class _ConsultationDetailScreen extends StatelessWidget {
               _kv(s.startDateLabel, _fmtDt(item.startDateTime, context)),
               if (item.endDateTime != null)
                 _kv(s.endDateLabel, _fmtDt(item.endDateTime!, context)),
-              _kv(s.zone, _modLabel(context, item.careModality)),
+              _kv(s.careModality, _modLabel(context, item.careModality)),
               _kv(s.serviceGroupLabel, _sgLabel(context, item.serviceGroup)),
               _kv(s.environmentLabel, _ceLabel(context, item.careEnvironment)),
               if (item.entryRoute != null)
