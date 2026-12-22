@@ -1,6 +1,7 @@
 // lib/src/features/nfc/presentation/register/steps/step2_guardian.dart
 
 import 'package:flutter/material.dart';
+import '../../../../../shared/widgets/choice_tap.dart';
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../core/nfc/nfc_service.dart';
 import '../../../../../design/tokens/app_colors.dart';
@@ -594,7 +595,7 @@ class _Step2State extends State<Step2Guardian> {
 
     return Column(
       children: [
-        Expanded(
+        FormFieldsArea(
           child: ListView(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
@@ -939,7 +940,9 @@ class _Step2State extends State<Step2Guardian> {
             ],
           ),
         ),
-        _NavButtons(onBack: _onBackAction, onContinue: _save),
+        FocusTraversalGroup(
+          child: _NavButtons(onBack: _onBackAction, onContinue: _save),
+        ),
       ],
     );
   }
@@ -1533,7 +1536,8 @@ class _RelChipSelector extends StatelessWidget {
           runSpacing: 8,
           children: options.entries.map((e) {
             final selected = e.key == value;
-            return GestureDetector(
+            return ChoiceTap(
+              selected: selected,
               onTap: () => onChanged(e.key),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),

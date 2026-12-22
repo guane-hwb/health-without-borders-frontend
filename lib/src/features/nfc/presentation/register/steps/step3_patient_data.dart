@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import '../../../../../shared/widgets/choice_tap.dart';
 import '../../../../../core/nfc/nfc_service.dart';
 import '../../../../../core/validation/identity_validators.dart';
 import '../../../../../design/tokens/app_colors.dart';
@@ -612,7 +613,7 @@ class _Step3State extends State<Step3PatientData> {
 
     return Column(
       children: [
-        Expanded(
+        FormFieldsArea(
           child: ListView(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -1090,7 +1091,9 @@ class _Step3State extends State<Step3PatientData> {
             ],
           ),
         ),
-        _NavButtons(onBack: widget.onBack, onContinue: _save),
+        FocusTraversalGroup(
+          child: _NavButtons(onBack: widget.onBack, onContinue: _save),
+        ),
       ],
     );
   }
@@ -1327,7 +1330,9 @@ class _StyledDateField extends StatelessWidget {
     children: [
       _buildLabel(label, required),
       const SizedBox(height: 6),
-      GestureDetector(
+      ChoiceTap(
+        label: label,
+        value: _display,
         onTap: () async {
           final picked = await showDatePicker(
             context: context,
@@ -1402,7 +1407,8 @@ class _ChipSelector extends StatelessWidget {
           runSpacing: 8,
           children: options.entries.map<Widget>((e) {
             final selected = e.key == value;
-            return GestureDetector(
+            return ChoiceTap(
+              selected: selected,
               onTap: () => onChanged(e.key),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
