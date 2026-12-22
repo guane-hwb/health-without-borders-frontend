@@ -470,6 +470,22 @@ class AppStrings {
   String get syncingBtn => _get('syncingBtn');
   String get syncBtn => _get('syncBtn');
   String get savedChangesMsg => _get('savedChangesMsg');
+  String get savedOnDeviceMsg => _get('savedOnDeviceMsg');
+  String get removeAction => _get('removeAction');
+  String get removeItemMsg => _get('removeItemMsg');
+  String get removeAllergyMsg => _get('removeAllergyMsg');
+  String get undo => _get('undo');
+  String removeItemTitle(String name) =>
+      isEs ? '¿Quitar «$name»?' : 'Remove “$name”?';
+  String removeItemTooltip(String name) => '$removeAction $name';
+  String removedItem(String name) =>
+      isEs ? 'Se quitó «$name».' : '“$name” was removed.';
+  String get prescriptionsSection => _get('prescriptionsSection');
+  String get prescriptionNameMissing => _get('prescriptionNameMissing');
+  String get guardian2NameMissing => _get('guardian2NameMissing');
+  String prescriptionCount(int count) => isEs
+      ? '$count ${count == 1 ? 'medicamento recetado' : 'medicamentos recetados'}'
+      : '$count prescribed ${count == 1 ? 'medication' : 'medications'}';
   String get notAuthorizedConsultations => _get('notAuthorizedConsultations');
   String get discardSheetTitle => _get('discardSheetTitle');
   String get discardSheetMsg => _get('discardSheetMsg');
@@ -1211,6 +1227,17 @@ class AppStrings {
     'syncingBtn': 'Sincronizando...',
     'syncBtn': 'Sincronizar',
     'savedChangesMsg': 'Cambios guardados. Se sincronizarán automáticamente.',
+    'savedOnDeviceMsg': 'Cambios guardados en este dispositivo.',
+    'removeAction': 'Quitar',
+    'removeItemMsg':
+        'Dejará de verse en la historia del paciente, en todos los dispositivos.',
+    'removeAllergyMsg':
+        'Dejará de aparecer en los avisos al recetar y al vacunar, en todos los dispositivos.',
+    'undo': 'Deshacer',
+    'prescriptionsSection': 'Medicamentos recetados',
+    'prescriptionNameMissing':
+        'Escriba el nombre del medicamento o quítelo de la lista.',
+    'guardian2NameMissing': 'Escriba el nombre del cuidador 2 o quítelo',
     'notAuthorizedConsultations':
         'No autorizado: solo doctores pueden agregar consultas.',
     'discardSheetTitle': '¿Descartar lo que escribió?',
@@ -1942,6 +1969,17 @@ class AppStrings {
     'syncingBtn': 'Syncing...',
     'syncBtn': 'Sync',
     'savedChangesMsg': 'Changes saved. They will sync automatically.',
+    'savedOnDeviceMsg': 'Changes saved on this device.',
+    'removeAction': 'Remove',
+    'removeItemMsg':
+        "It will no longer show in the patient's record, on any device.",
+    'removeAllergyMsg':
+        'It will no longer show in the warnings when prescribing and vaccinating, on any device.',
+    'undo': 'Undo',
+    'prescriptionsSection': 'Prescribed medications',
+    'prescriptionNameMissing':
+        'Write the name of the medication or remove it from the list.',
+    'guardian2NameMissing': 'Write the name of guardian 2 or remove them',
     'notAuthorizedConsultations':
         'Not authorized: only doctors can add consultations.',
     'discardSheetTitle': 'Discard what you wrote?',

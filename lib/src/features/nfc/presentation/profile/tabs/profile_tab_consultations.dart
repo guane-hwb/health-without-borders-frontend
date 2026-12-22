@@ -289,6 +289,28 @@ class _ConsultationCard extends StatelessWidget {
                   children: item.diagnosis.map((d) => _DiagChip(d: d)).toList(),
                 ),
               ],
+              if (item.prescriptions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.medication_outlined,
+                      size: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        s.prescriptionCount(item.prescriptions.length),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (item.practitioner != null &&
                   item.practitioner!.name.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -485,6 +507,16 @@ class _ConsultationDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          if (item.prescriptions.isNotEmpty) ...[
+            _Section(
+              title: s.prescriptionsSection,
+              rows: [
+                for (final m in item.prescriptions)
+                  _kv(m.medicationName, _prescriptionText(m)),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           if (item.dischargeDisposition != null) ...[
             _Section(
               title: s.dischargeSection,
@@ -526,6 +558,19 @@ class _ConsultationDetailScreen extends StatelessWidget {
   }
 
   static MapEntry<String, String> _kv(String k, String v) => MapEntry(k, v);
+
+  /// What was filled in of a prescription, notes last on their own line.
+  static String _prescriptionText(MedicationRequestItem m) {
+    bool filled(String? v) => v != null && v.trim().isNotEmpty;
+    final String line = [
+      m.dosage,
+      m.quantity,
+      m.frequency,
+      m.route,
+      m.duration,
+    ].where(filled).join(' · ');
+    return [line, m.notes].where(filled).join('\n');
+  }
 
   static String _diagnosisText(AppStrings s, DiagnosisItem d) {
     final String? origin = diagnosisSourceLabel(s, d.source);

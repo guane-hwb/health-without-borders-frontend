@@ -4,6 +4,7 @@ import '../../../../../design/tokens/app_colors.dart';
 import '../../../../../shared/widgets/form_widgets.dart';
 import '../../../domain/patient_record.dart';
 import '../../../../../core/i18n/app_strings.dart';
+import '../../patient_allergy_banner.dart';
 import '../../profile/shared/voice_text_area.dart';
 import '../../../domain/register_draft.dart';
 
@@ -76,7 +77,7 @@ class _Step4State extends State<Step4Background> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const _AddMedicationSheet(),
+      builder: (_) => _AddMedicationSheet(allergies: widget.draft.allergies),
     );
     if (item != null) setState(() => widget.draft.medications.add(item));
   }
@@ -539,7 +540,8 @@ class _AddCCState extends State<_AddChronicConditionSheet> {
 }
 
 class _AddMedicationSheet extends StatefulWidget {
-  const _AddMedicationSheet();
+  const _AddMedicationSheet({required this.allergies});
+  final List<AllergyInfo> allergies;
   @override
   State<_AddMedicationSheet> createState() => _AddMedState();
 }
@@ -588,6 +590,14 @@ class _AddMedState extends State<_AddMedicationSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.allergies.any((a) => a.category == '01')) ...[
+            PatientAllergyBanner(
+              allergies: widget.allergies
+                  .where((a) => a.category == '01')
+                  .toList(),
+            ),
+            const SizedBox(height: 14),
+          ],
           LabeledTextField(
             label: s.medicationLabel.toUpperCase().replaceAll('*', '').trim(),
             controller: _name,

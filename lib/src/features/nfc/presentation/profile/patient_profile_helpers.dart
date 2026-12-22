@@ -235,3 +235,25 @@ Future<bool> confirmRewriteOtherDevices(
   );
   return now ?? false;
 }
+
+// ── Saved ────────────────────────────────────────────────────────────────
+/// Says that a change is safe on this device. After a removal it names what
+/// went and offers to undo it.
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showSavedNotice(
+  BuildContext context, {
+  String? notice,
+  VoidCallback? onUndo,
+}) {
+  final s = AppStrings.of(context);
+  return ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(notice ?? s.savedOnDeviceMsg),
+      backgroundColor: onUndo == null ? AppColors.success : null,
+      duration: Duration(seconds: onUndo == null ? 2 : 8),
+      persist: false,
+      action: onUndo == null
+          ? null
+          : SnackBarAction(label: s.undo, onPressed: onUndo),
+    ),
+  );
+}

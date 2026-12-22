@@ -29,10 +29,12 @@ class AddMedicationSheet extends StatefulWidget {
   const AddMedicationSheet({
     super.key,
     required this.onAdd,
-    this.allergies = const <AllergyInfo>[],
+    required this.allergies,
   });
 
   final ValueChanged<MedicationStatementItem> onAdd;
+
+  /// Required, so no caller can leave the allergy warning out by omission.
   final List<AllergyInfo> allergies;
 
   @override

@@ -173,8 +173,11 @@ final List<_Case> _cases = <_Case>[
   _Case(
     'medicamento',
     AddMedicationSheet,
-    (BuildContext context) =>
-        PatientProfileSheets.openAddMedicationSheet(context, onAdd: (_) {}),
+    (BuildContext context) => PatientProfileSheets.openAddMedicationSheet(
+      context,
+      allergies: const [],
+      onAdd: (_) {},
+    ),
     () => _fieldWithHint(_s.medicationHint),
   ),
   _Case(

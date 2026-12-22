@@ -24,7 +24,9 @@ Widget _buildDirect({
 }) => _LocaleWrapper(
   locale: locale,
   child: MaterialApp(
-    home: Scaffold(body: AddMedicationSheet(onAdd: onAdd)),
+    home: Scaffold(
+      body: AddMedicationSheet(onAdd: onAdd, allergies: const []),
+    ),
   ),
 );
 
@@ -42,7 +44,8 @@ Widget _buildViaBottomSheet({
             showModalBottomSheet<void>(
               context: ctx,
               isScrollControlled: true,
-              builder: (_) => AddMedicationSheet(onAdd: onAdd),
+              builder: (_) =>
+                  AddMedicationSheet(onAdd: onAdd, allergies: const []),
             ).then((_) => onClosed?.call());
           },
           child: const Text('Abrir'),

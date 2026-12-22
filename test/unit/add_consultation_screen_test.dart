@@ -1248,6 +1248,57 @@ void main() {
     );
   });
 
+  group('Un medicamento con datos y sin nombre no se descarta', () {
+    testWidgets('no guarda, señala el campo y guarda al completarlo', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final db = _MockLocalDatabase();
+      final sync = _MockSyncEngine();
+      when(
+        () => db.savePatient(any(), ownerUserId: any(named: 'ownerUserId')),
+      ).thenAnswer((_) async {});
+      when(
+        () => db.markChipsDirty(any(), guardian: any(named: 'guardian')),
+      ).thenAnswer((_) async {});
+      when(() => sync.syncAll()).thenAnswer((_) async => _MockSyncResult());
+      await tester.pumpWidget(
+        _buildApp(
+          patient: _fakePatient(),
+          scope: _defaultScope(db: db, sync: sync),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(textFieldWithHint(_hintHistory), 'Fiebre');
+      final add = find.text('Agregar medicamento');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(textFieldWithHint('5 ml cada 8h'), '500mg');
+
+      await _tapGuardar(tester);
+      await tester.pumpAndSettle();
+
+      final String error = AppStrings.forTesting('es').prescriptionNameMissing;
+      expect(find.text(error), findsNWidgets(2)); // el campo y el aviso
+      verifyNever(
+        () => db.savePatient(any(), ownerUserId: any(named: 'ownerUserId')),
+      );
+
+      await tester.enterText(
+        textFieldWithHint('Amoxicilina 250mg/5ml'),
+        'Amoxicilina',
+      );
+      await _tapGuardar(tester);
+      await tester.pumpAndSettle();
+      verify(
+        () => db.savePatient(any(), ownerUserId: any(named: 'ownerUserId')),
+      ).called(1);
+    });
+  });
+
   group('Validaciones temporales y pickers de fecha', () {
     testWidgets(
       'Selección de fecha/hora de inicio y botón para limpiar fecha de fin',

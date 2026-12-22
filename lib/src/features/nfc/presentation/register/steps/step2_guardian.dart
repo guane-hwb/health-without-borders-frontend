@@ -57,6 +57,8 @@ enum _GuardianField {
   auth,
   email,
   signature,
+  // Those of guardian 2, from here on: removing them clears these errors.
+  name2,
   relOther2,
   phone2,
   docNumber2,
@@ -119,6 +121,7 @@ class _Step2State extends State<Step2Guardian> {
       _GuardianField.docNumber,
       _GuardianField.uid,
       _GuardianField.email,
+      _GuardianField.name2,
       _GuardianField.relOther2,
       _GuardianField.phone2,
       _GuardianField.docNumber2,
@@ -349,6 +352,19 @@ class _Step2State extends State<Step2Guardian> {
     }
   }
 
+  /// Something written for guardian 2 besides the name. Without the name the
+  /// whole of it would be dropped.
+  bool get _guardian2HasData =>
+      <TextEditingController>[
+        _phone2,
+        _docNumber2,
+        _uid2,
+        _email2,
+        _relOther2,
+      ].any((TextEditingController c) => c.text.trim().isNotEmpty) ||
+      _signatureStrokes2.isNotEmpty ||
+      _auth2Accepted;
+
   @visibleForTesting
   Future<void> saveForTest() => _save();
 
@@ -425,6 +441,10 @@ class _Step2State extends State<Step2Guardian> {
     }
     if (_email.text.trim().isNotEmpty && validateEmail(_email.text) != null) {
       reject(_GuardianField.email, emailFormatError);
+    }
+
+    if (_hasGuardian2 && _name2.text.trim().isEmpty && _guardian2HasData) {
+      reject(_GuardianField.name2, s.guardian2NameMissing);
     }
 
     if (_hasGuardian2 && _name2.text.trim().isNotEmpty) {
@@ -879,7 +899,7 @@ class _Step2State extends State<Step2Guardian> {
                     setState(() {
                       _hasGuardian2 = false;
                       _fieldErrors.removeWhere(
-                        (f, _) => f.index >= _GuardianField.relOther2.index,
+                        (f, _) => f.index >= _GuardianField.name2.index,
                       );
                       _name2.clear();
                       _phone2.clear();
@@ -1873,6 +1893,8 @@ class _Guardian2Section extends StatelessWidget {
                   prefixIcon: Icons.person_outline,
                   requiredField: true,
                   keyboardType: TextInputType.name,
+                  errorText: fieldErrors[_GuardianField.name2],
+                  focusNode: focusNodes[_GuardianField.name2],
                 ),
                 const SizedBox(height: 12),
                 _RelChipSelector(

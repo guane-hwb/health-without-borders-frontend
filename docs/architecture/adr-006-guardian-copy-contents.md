@@ -44,7 +44,7 @@ records that have it (from the audit's harness, current encoding).
 | Group | Fields | Shown by the app | If the copy omits it, the sync… | Cost, 1 + 1 | Cost, 3 + 3 |
 |---|---|---|---|---|---|
 | Item identifiers | `medicalHistory[].encounterIdentifier`, `vaccinationRecord[].vaccinationId` | Nowhere; sync identity only | Derives a deterministic id (`hwb-derived-`, UUIDv5 of patient and item) and adopts the stored id when exactly one stored item matches: same `startDateTime` for a visit, same date, vaccine code and dose for a vaccine (`adopt_stored_item_ids`). An ambiguous match is appended as a new item. | 29 B + 29 B | 83 B + 83 B |
-| Prescriptions | `medicalHistory[].prescriptions` | **Nowhere**: captured in `add_consultation_screen.dart`, never displayed | Keeps the stored visit; a top-level field the device leaves empty is not an edit (`_edited_fields`). Safe. | 80 B | 112 B |
+| Prescriptions | `medicalHistory[].prescriptions` | Consultation detail, and the count in the Consultations tab (since December 2026; before, nowhere) | Keeps the stored visit; a top-level field the device leaves empty is not an edit (`_edited_fields`). Safe. | 80 B | 112 B |
 | Practitioner | `medicalHistory[].practitioner` | Consultations tab | Same as prescriptions. Safe. | 30 B | 62 B |
 | Provider | `medicalHistory[].provider` | Consultations tab | Same. Safe. | 39 B | 49 B |
 | Payer | `medicalHistory[].payer` | Consultations tab | Same. Safe. | 14 B | 18 B |
@@ -82,9 +82,9 @@ combination should be measured once both are taken.
 
 ## Proposal (for decision)
 
-1. **Prescriptions.** No screen shows them today. Either the offline profile
-   shows them (a UI change, then they stay) or the copy stops carrying them
-   (safe for the sync, 80–112 B).
+1. **Prescriptions.** They stay: since December 2026 the consultation detail
+   shows them, also offline. Before, no screen did, and the option was to stop
+   carrying them (80–112 B).
 2. **Vaccinator.** Not shown anywhere: stop carrying `administratedBy` (safe).
 3. **Practitioner, provider, payer, vaccination site.** Shown offline but
    administrative rather than clinical. Product decides whether offline care

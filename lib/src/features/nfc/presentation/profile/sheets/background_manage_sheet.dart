@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/i18n/app_strings.dart';
 import '../../../../../design/tokens/app_colors.dart';
+import '../../../../../shared/widgets/confirm_removal_dialog.dart';
 import '../../../domain/patient_record.dart';
 import '../shared/code_source_label.dart';
 
@@ -166,13 +167,9 @@ class BackgroundManageSheet extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: AppColors.error,
-                              ),
-                              onPressed: () => onRemoveChronic(i),
+                            RemoveItemButton(
+                              name: bg.chronicConditions[i].chronicDescription,
+                              onRemove: () => onRemoveChronic(i),
                             ),
                           ],
                         ),
@@ -252,13 +249,9 @@ class BackgroundManageSheet extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: AppColors.error,
-                              ),
-                              onPressed: () => onRemoveMedication(i),
+                            RemoveItemButton(
+                              name: bg.medications[i].medicationName,
+                              onRemove: () => onRemoveMedication(i),
                             ),
                           ],
                         ),
@@ -329,13 +322,9 @@ class BackgroundManageSheet extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                size: 18,
-                                color: AppColors.error,
-                              ),
-                              onPressed: () => onRemoveFamily(i),
+                            RemoveItemButton(
+                              name: bg.familyHistory[i].conditionDescription,
+                              onRemove: () => onRemoveFamily(i),
                             ),
                           ],
                         ),

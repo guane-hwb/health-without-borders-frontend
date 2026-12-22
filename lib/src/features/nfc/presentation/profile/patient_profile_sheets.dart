@@ -130,6 +130,7 @@ abstract class PatientProfileSheets {
 
   static Future<void> openAddMedicationSheet(
     BuildContext context, {
+    required List<AllergyInfo> allergies,
     required ValueChanged<MedicationStatementItem> onAdd,
   }) async {
     await showModalBottomSheet<void>(
@@ -137,7 +138,7 @@ abstract class PatientProfileSheets {
       isScrollControlled: true,
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (_) => AddMedicationSheet(onAdd: onAdd),
+      builder: (_) => AddMedicationSheet(onAdd: onAdd, allergies: allergies),
     );
   }
 
@@ -234,7 +235,11 @@ abstract class PatientProfileSheets {
         },
         onAddMedication: () {
           Navigator.of(context).pop();
-          openAddMedicationSheet(context, onAdd: onAddMedication);
+          openAddMedicationSheet(
+            context,
+            allergies: draft.allergies,
+            onAdd: onAddMedication,
+          );
         },
         onRemoveMedication: (i) {
           onRemoveMedication(i);

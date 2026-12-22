@@ -69,6 +69,7 @@ MedicalHistoryItem _makeConsultation({
   String careEnvironment = '05',
   ClinicalEvaluation? clinicalEvaluation,
   List<DiagnosisItem> diagnosis = const [],
+  List<MedicationRequestItem> prescriptions = const [],
   String diagnosisType = '01',
   String? dischargeDisposition,
   PractitionerInfo? practitioner,
@@ -88,6 +89,7 @@ MedicalHistoryItem _makeConsultation({
       clinicalEvaluation ??
       ClinicalEvaluation(historyOfCurrentIllness: 'Historia por defecto'),
   diagnosis: diagnosis,
+  prescriptions: prescriptions,
   diagnosisType: diagnosisType,
   dischargeDisposition: dischargeDisposition,
   practitioner: practitioner,
@@ -876,6 +878,72 @@ void main() {
   });
 
   // ── Grupo 12: Cobertura completa de _ConsultationDetailScreen ──────────────
+  group('Medicamentos recetados', () {
+    final prescriptions = [
+      MedicationRequestItem(
+        medicationName: 'Amoxicilina 250mg/5ml',
+        dosage: '5 ml',
+        frequency: 'Cada 8 horas',
+        route: 'Oral',
+        duration: '7 días',
+        notes: 'Con comida',
+      ),
+      MedicationRequestItem(medicationName: 'Acetaminofén', dosage: '120 mg'),
+    ];
+
+    Future<void> pump(
+      WidgetTester tester,
+      MedicalHistoryItem item, {
+      String locale = 'es',
+    }) => tester.pumpWidget(
+      _wrap(
+        ProfileTabConsultations(
+          draft: _makeRecord([item]),
+          canAdd: false,
+          onAdd: () {},
+        ),
+        locale: locale,
+      ),
+    );
+
+    testWidgets('el detalle los muestra con lo que se rellenó', (tester) async {
+      await pump(tester, _makeConsultation(prescriptions: prescriptions));
+      expect(find.text('2 medicamentos recetados'), findsOneWidget);
+
+      await tester.tap(find.text('Historia por defecto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Medicamentos recetados'), findsOneWidget);
+      expect(find.text('Amoxicilina 250mg/5ml'), findsOneWidget);
+      expect(
+        find.text('5 ml · Cada 8 horas · Oral · 7 días\nCon comida'),
+        findsOneWidget,
+      );
+      expect(find.text('Acetaminofén'), findsOneWidget);
+      expect(find.text('120 mg'), findsOneWidget);
+    });
+
+    testWidgets('en inglés también', (tester) async {
+      await pump(
+        tester,
+        _makeConsultation(prescriptions: [prescriptions.last]),
+        locale: 'en',
+      );
+      expect(find.text('1 prescribed medication'), findsOneWidget);
+      await tester.tap(find.text('Historia por defecto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Prescribed medications'), findsOneWidget);
+    });
+
+    testWidgets('sin receta no hay sección', (tester) async {
+      await pump(tester, _makeConsultation());
+      expect(find.textContaining('recetado'), findsNothing);
+      await tester.tap(find.text('Historia por defecto'));
+      await tester.pumpAndSettle();
+      expect(find.text('Medicamentos recetados'), findsNothing);
+    });
+  });
+
   group('_ConsultationDetailScreen – Cobertura Absoluta', () {
     testWidgets('inicio y fin con desfase se muestran en la hora local', (
       tester,

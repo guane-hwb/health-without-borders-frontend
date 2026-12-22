@@ -77,6 +77,9 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
   // ── Prescriptions (MedicationRequestRDA) ─────────────────────────────────
   final List<_PrescriptionDraft> _prescriptions = <_PrescriptionDraft>[];
 
+  /// After a save stopped by a medication without a name: mark the empty ones.
+  bool _prescriptionsChecked = false;
+
   // ── Leaving with something written ───────────────────────────────────────
   /// The fields typed into, which [_formValues] compares with the choices.
   late final List<TextEditingController> _textFields = <TextEditingController>[
@@ -288,6 +291,21 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
       }
     }
 
+    final int unnamed = _prescriptions.indexWhere(
+      (_PrescriptionDraft p) => p.hasText && !p.hasName,
+    );
+    if (unnamed >= 0) {
+      setState(() => _prescriptionsChecked = true);
+      _prescriptions[unnamed].nameFocus.requestFocus();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(s.prescriptionNameMissing),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     final practDoc = _practitionerDocCtrl.text.trim();
@@ -350,7 +368,7 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
           : _dischargeDisposition,
       riskFactors: <RiskFactor>[],
       prescriptions: _prescriptions
-          .where((p) => p.nameCtrl.text.trim().isNotEmpty)
+          .where((p) => p.hasName)
           .map(
             (p) => MedicationRequestItem(
               medicationName: p.nameCtrl.text.trim(),
@@ -939,6 +957,12 @@ class _AddConsultationScreenState extends State<AddConsultationScreen> {
                   isEs: isEs,
                   onRemove: () => _removePrescription(i),
                   onChanged: () => setState(() {}),
+                  nameError:
+                      _prescriptionsChecked &&
+                          _prescriptions[i].hasText &&
+                          !_prescriptions[i].hasName
+                      ? s.prescriptionNameMissing
+                      : null,
                 ),
               ],
               const SizedBox(height: 10),
@@ -1572,6 +1596,9 @@ class _PrescriptionDraft {
   final durationCtrl = TextEditingController();
   final routeCtrl = TextEditingController();
   final notesCtrl = TextEditingController();
+  final nameFocus = FocusNode();
+
+  bool get hasName => nameCtrl.text.trim().isNotEmpty;
 
   /// Whether anything was typed into this row.
   bool get hasText => <TextEditingController>[
@@ -1590,6 +1617,7 @@ class _PrescriptionDraft {
     durationCtrl.dispose();
     routeCtrl.dispose();
     notesCtrl.dispose();
+    nameFocus.dispose();
   }
 }
 
@@ -1600,8 +1628,10 @@ class _PrescriptionCard extends StatelessWidget {
     required this.isEs,
     required this.onRemove,
     required this.onChanged,
+    this.nameError,
   });
 
+  final String? nameError;
   final int index;
   final _PrescriptionDraft draft;
   final bool isEs;
@@ -1613,6 +1643,8 @@ class _PrescriptionCard extends StatelessWidget {
     TextEditingController ctrl, {
     String? hint,
     bool required = false,
+    FocusNode? focusNode,
+    String? errorText,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1624,10 +1656,21 @@ class _PrescriptionCard extends StatelessWidget {
         const SizedBox(height: 3),
         TextField(
           controller: ctrl,
+          focusNode: focusNode,
           onChanged: (_) => onChanged(),
           style: const TextStyle(fontSize: 13),
           decoration: InputDecoration(
             isDense: true,
+            errorText: errorText,
+            errorMaxLines: 3,
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: AppColors.error, width: 2),
+            ),
             hintText: hint,
             hintStyle: const TextStyle(fontSize: 12, color: AppColors.disabled),
             contentPadding: const EdgeInsets.symmetric(
@@ -1695,6 +1738,8 @@ class _PrescriptionCard extends StatelessWidget {
             draft.nameCtrl,
             hint: isEs ? 'Amoxicilina 250mg/5ml' : 'Amoxicillin 250mg/5ml',
             required: true,
+            focusNode: draft.nameFocus,
+            errorText: nameError,
           ),
           const SizedBox(height: 8),
           Row(

@@ -277,7 +277,10 @@ void main() {
 
       final deleteIcons = find.byIcon(Icons.delete_outline);
       await tester.tap(deleteIcons.at(1));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(removedIndex, isNull);
+      await tester.tap(find.text(sEs.removeAction));
+      await tester.pumpAndSettle();
 
       expect(removedIndex, equals(1));
     });
@@ -338,7 +341,10 @@ void main() {
 
       final deleteIcons = find.byIcon(Icons.delete_outline);
       await tester.tap(deleteIcons.at(0));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(removedIndex, isNull);
+      await tester.tap(find.text(sEs.removeAction));
+      await tester.pumpAndSettle();
 
       expect(removedIndex, equals(0));
     });
@@ -378,7 +384,10 @@ void main() {
 
       final deleteIcons = find.byIcon(Icons.delete_outline);
       await tester.tap(deleteIcons.first);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(removedIndex, isNull);
+      await tester.tap(find.text(sEs.removeAction));
+      await tester.pumpAndSettle();
 
       expect(removedIndex, equals(0));
     });

@@ -1674,6 +1674,35 @@ void main() {
       },
     );
 
+    testWidgets('un cuidador 2 con teléfono y sin nombre no se descarta', (
+      tester,
+    ) async {
+      resizeViewport(tester);
+      final s = AppStrings.forTesting('es');
+      final draft = RegisterDraft()..guardian2Name = 'Luis';
+      await tester.pumpWidget(buildSubject(draft: draft));
+      await tester.pumpAndSettle();
+      final Finder name = find.widgetWithText(TextField, 'Luis');
+      await tester.ensureVisible(name);
+      await tester.enterText(name, '');
+      final Finder phone = find
+          .widgetWithText(TextField, s.guardianPhoneHint)
+          .last;
+      await tester.ensureVisible(phone);
+      await tester.enterText(phone, '3001234567');
+
+      final dynamic state = tester.state(find.byType(Step2Guardian));
+      await tester.runAsync(() async => await state.saveForTest());
+      await tester.pumpAndSettle();
+      expect(find.textContaining(s.guardian2NameMissing), findsWidgets);
+
+      final Finder remove = find.byIcon(Icons.delete_outline);
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(s.guardian2NameMissing), findsNothing);
+    });
+
     testWidgets(
       '55. Reporta tipo de documento faltante cuando draft.guardianDocType se inicializa vacío',
       (tester) async {

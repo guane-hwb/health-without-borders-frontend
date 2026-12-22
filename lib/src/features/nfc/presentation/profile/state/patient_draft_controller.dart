@@ -30,6 +30,9 @@ enum SyncResultEffect {
   conflictsKept,
 }
 
+/// What a removal took out: its name, and how to put it back.
+typedef RemovedItem = ({String name, VoidCallback restore});
+
 class PatientDraftController extends ChangeNotifier {
   PatientDraftController(PatientFullRecord initial)
     : _draft = initial,
@@ -181,8 +184,9 @@ class PatientDraftController extends ChangeNotifier {
     );
   }
 
-  void removeChronicCondition(int index) {
+  RemovedItem removeChronicCondition(int index) {
     final old = _draft.backgroundHistory ?? BackgroundHistory();
+    final item = old.chronicConditions[index];
     final updated = [...old.chronicConditions]..removeAt(index);
     _replaceBackground(
       BackgroundHistory(
@@ -192,6 +196,21 @@ class PatientDraftController extends ChangeNotifier {
         familyHistoryNotes: old.familyHistoryNotes,
         medications: old.medications,
       ),
+    );
+    return (
+      name: item.chronicDescription,
+      restore: () {
+        final now = _draft.backgroundHistory ?? BackgroundHistory();
+        _replaceBackground(
+          BackgroundHistory(
+            chronicConditions: _insert(now.chronicConditions, index, item),
+            personalHistory: now.personalHistory,
+            familyHistory: now.familyHistory,
+            familyHistoryNotes: now.familyHistoryNotes,
+            medications: now.medications,
+          ),
+        );
+      },
     );
   }
 
@@ -208,8 +227,9 @@ class PatientDraftController extends ChangeNotifier {
     );
   }
 
-  void removeMedication(int index) {
+  RemovedItem removeMedication(int index) {
     final old = _draft.backgroundHistory ?? BackgroundHistory();
+    final item = old.medications[index];
     final updated = [...old.medications]..removeAt(index);
     _replaceBackground(
       BackgroundHistory(
@@ -219,6 +239,21 @@ class PatientDraftController extends ChangeNotifier {
         familyHistoryNotes: old.familyHistoryNotes,
         medications: updated,
       ),
+    );
+    return (
+      name: item.medicationName,
+      restore: () {
+        final now = _draft.backgroundHistory ?? BackgroundHistory();
+        _replaceBackground(
+          BackgroundHistory(
+            chronicConditions: now.chronicConditions,
+            personalHistory: now.personalHistory,
+            familyHistory: now.familyHistory,
+            familyHistoryNotes: now.familyHistoryNotes,
+            medications: _insert(now.medications, index, item),
+          ),
+        );
+      },
     );
   }
 
@@ -235,8 +270,9 @@ class PatientDraftController extends ChangeNotifier {
     );
   }
 
-  void removeFamilyHistory(int index) {
+  RemovedItem removeFamilyHistory(int index) {
     final old = _draft.backgroundHistory ?? BackgroundHistory();
+    final item = old.familyHistory[index];
     final updated = [...old.familyHistory]..removeAt(index);
     _replaceBackground(
       BackgroundHistory(
@@ -247,6 +283,21 @@ class PatientDraftController extends ChangeNotifier {
         medications: old.medications,
       ),
     );
+    return (
+      name: item.conditionDescription,
+      restore: () {
+        final now = _draft.backgroundHistory ?? BackgroundHistory();
+        _replaceBackground(
+          BackgroundHistory(
+            chronicConditions: now.chronicConditions,
+            personalHistory: now.personalHistory,
+            familyHistory: _insert(now.familyHistory, index, item),
+            familyHistoryNotes: now.familyHistoryNotes,
+            medications: now.medications,
+          ),
+        );
+      },
+    );
   }
 
   // ── Alergias / vacunas / consultas ──────────────────────────────────────
@@ -256,10 +307,20 @@ class PatientDraftController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void removeAllergy(int index) {
+  RemovedItem removeAllergy(int index) {
+    final item = _draft.allergies[index];
     final updated = [..._draft.allergies]..removeAt(index);
     _draft = _draft.copyWith(allergies: updated);
     notifyListeners();
+    return (
+      name: item.allergen,
+      restore: () {
+        _draft = _draft.copyWith(
+          allergies: _insert(_draft.allergies, index, item),
+        );
+        notifyListeners();
+      },
+    );
   }
 
   void addVaccines(List<VaccinationRecordItem> vaccines) {
@@ -275,6 +336,10 @@ class PatientDraftController extends ChangeNotifier {
     );
     notifyListeners();
   }
+
+  /// At its old position, or at the end if the list is shorter by now.
+  static List<T> _insert<T>(List<T> items, int index, T item) =>
+      [...items]..insert(index.clamp(0, items.length), item);
 
   // ── Internos ─────────────────────────────────────────────────────────────
 

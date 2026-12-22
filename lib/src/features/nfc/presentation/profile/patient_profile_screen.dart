@@ -110,6 +110,7 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
   SyncResultEffect? _conflictEffect;
 
   bool _conflictsDuringSync = false;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _undoSnack;
 
   @override
   void initState() {
@@ -136,6 +137,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
 
   @override
   void dispose() {
+    // It outlives the profile, and there is nothing to undo from outside it.
+    _undoSnack?.close();
     _tabController.dispose();
     _connectivitySubscription.cancel();
     _savedRecordsSub?.cancel();
@@ -430,7 +433,12 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
     );
   }
 
-  Future<void> _saveAndPendingSync() async {
+  /// [notice] is shown once the change is safe on this device, with an undo
+  /// if there is one.
+  Future<void> _saveAndPendingSync({
+    String? notice,
+    VoidCallback? onUndo,
+  }) async {
     final scope = AppScope.of(context);
     var currentUser = scope.authRepository.currentUser;
     currentUser ??= await scope.authRepository.restoreSession();
@@ -455,6 +463,13 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
         organizationId: currentUser.organizationId,
       );
       _onDraftSaved();
+      if (mounted) {
+        final snack = showSavedNotice(context, notice: notice, onUndo: onUndo);
+        if (onUndo != null) {
+          _undoSnack = snack;
+          unawaited(snack.closed.then((_) => _undoSnack = null));
+        }
+      }
       await _markNfcChipsDirtyIfChanged(scope.localDatabase);
       if (_hasInternet) await _sync(silent: true);
     } catch (e, stack) {
@@ -474,7 +489,8 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
           action: SnackBarAction(
             label: isEs ? 'Reintentar' : 'Retry',
             textColor: Colors.white,
-            onPressed: () => unawaited(_saveAndPendingSync()),
+            onPressed: () =>
+                unawaited(_saveAndPendingSync(notice: notice, onUndo: onUndo)),
           ),
         ),
       );
@@ -519,40 +535,42 @@ class _PatientProfileScreenState extends State<PatientProfileScreen>
     unawaited(_saveAndPendingSync());
   }
 
-  void _removeChronicCondition(int index) {
-    _draftController.removeChronicCondition(index);
-    unawaited(_saveAndPendingSync());
-  }
+  void _saveRemoval(RemovedItem removed) => unawaited(
+    _saveAndPendingSync(
+      notice: AppStrings.of(context).removedItem(removed.name),
+      onUndo: () {
+        removed.restore();
+        unawaited(_saveAndPendingSync());
+      },
+    ),
+  );
+
+  void _removeChronicCondition(int index) =>
+      _saveRemoval(_draftController.removeChronicCondition(index));
 
   void _addMedication(MedicationStatementItem item) {
     _draftController.addMedication(item);
     unawaited(_saveAndPendingSync());
   }
 
-  void _removeMedication(int index) {
-    _draftController.removeMedication(index);
-    unawaited(_saveAndPendingSync());
-  }
+  void _removeMedication(int index) =>
+      _saveRemoval(_draftController.removeMedication(index));
 
   void _addFamilyHistory(FamilyHistoryItem item) {
     _draftController.addFamilyHistory(item);
     unawaited(_saveAndPendingSync());
   }
 
-  void _removeFamilyHistory(int index) {
-    _draftController.removeFamilyHistory(index);
-    unawaited(_saveAndPendingSync());
-  }
+  void _removeFamilyHistory(int index) =>
+      _saveRemoval(_draftController.removeFamilyHistory(index));
 
   void _addAllergy(AllergyInfo allergy) {
     _draftController.addAllergy(allergy);
     unawaited(_saveAndPendingSync());
   }
 
-  void _removeAllergy(int index) {
-    _draftController.removeAllergy(index);
-    unawaited(_saveAndPendingSync());
-  }
+  void _removeAllergy(int index) =>
+      _saveRemoval(_draftController.removeAllergy(index));
 
   void _addVaccines(List<VaccinationRecordItem> vaccines) {
     _draftController.addVaccines(vaccines);

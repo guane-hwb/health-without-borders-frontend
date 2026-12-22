@@ -18,6 +18,7 @@ import 'package:health_without_borders_frontend/src/features/auth/domain/user_se
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/domain/register_draft.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/presentation/patient_allergy_banner.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/register/steps/step4_background.dart';
 
 // ─── Mocks ─────────────────────────────────────────────────────────────────
@@ -121,6 +122,18 @@ void main() {
     tester.view.physicalSize = const Size(1200, 2600);
     tester.view.devicePixelRatio = 1.0;
   }
+
+  testWidgets('al añadir un medicamento avisa de la alergia ya escrita', (
+    tester,
+  ) async {
+    resizeViewport(tester);
+    await tester.pumpWidget(_buildStep4(draft: _draftWithAll()));
+    await tester.tap(find.text('Agregar').at(1));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PatientAllergyBanner), findsOneWidget);
+    expect(find.textContaining('Penicilina — Urticaria'), findsOneWidget);
+  });
 
   group('Step4Background — renderizado con listas vacías (ES)', () {
     testWidgets('muestra _EmptyCard para condiciones crónicas', (tester) async {
