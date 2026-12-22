@@ -10,9 +10,13 @@ import '../../../core/network/api_error_codes.dart';
 import '../../../core/storage/local_database.dart';
 import '../../../core/sync/sync_conflicts.dart';
 import '../../../core/sync/sync_engine.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/locale_switcher.dart';
+import '../../nfc/domain/identity_correction.dart';
+import '../../nfc/domain/patient_record.dart';
 import '../../nfc/presentation/profile/patient_profile_screen.dart';
+import 'correct_identity_sheet.dart';
 
 class SyncQueueScreen extends StatefulWidget {
   const SyncQueueScreen({super.key});
@@ -211,6 +215,57 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
       );
       await _load();
     }
+  }
+
+  /// Corrects who the patient is while the server does not have them, and sends
+  /// the record again.
+  Future<void> _correct(LocalPatientEntry e) async {
+    final record = e.toPatientRecord();
+    if (record == null) return;
+    final identity = await CorrectIdentitySheet.show(context, record);
+    if (identity == null || !mounted) return;
+
+    final s = AppStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final scope = AppScope.of(context);
+    final db = scope.localDatabase;
+    void say(String text, Color color) => messenger.showSnackBar(
+      SnackBar(content: Text(text), backgroundColor: color),
+    );
+    try {
+      // It may have been sent while the sheet was open.
+      final LocalPatientEntry? row = await db.pendingFor(
+        patientId: e.patientId,
+      );
+      final PatientFullRecord? current = row?.toPatientRecord();
+      if (current == null ||
+          row!.isSavedOnServer ||
+          !canCorrectIdentity(current)) {
+        say(s.correctIdentityAlreadySent, AppColors.error);
+        await _load();
+        return;
+      }
+      await db.savePatient(
+        withIdentity(current, identity),
+        ownerUserId: scope.authRepository.currentUser?.id,
+      );
+      await db.markChipsDirty(
+        e.patientId,
+        patient: true,
+        guardian: (current.guardianInfo.deviceUid ?? '').trim().isNotEmpty,
+      );
+    } catch (error, stack) {
+      AppLogger.e(
+        'Error corrigiendo la identidad de ${e.patientId}',
+        error: error,
+        stackTrace: stack,
+      );
+      say(s.correctIdentityFailed, AppColors.error);
+      return;
+    }
+    say(s.correctIdentitySaved, AppColors.success);
+    await _load();
+    if (mounted) await _syncOne(e.patientId);
   }
 
   void _review(LocalPatientEntry e) {
@@ -465,6 +520,7 @@ class _SyncQueueScreenState extends State<SyncQueueScreen> {
                                 s: s,
                                 onSync: () => _syncOne(e.patientId),
                                 onReview: () => _review(e),
+                                onCorrect: () => _correct(e),
                                 onDelete: () => _delete(e),
                               ),
                             ),
@@ -565,11 +621,12 @@ class _SyncCard extends StatelessWidget {
     required this.s,
     required this.onSync,
     required this.onReview,
+    required this.onCorrect,
     required this.onDelete,
   });
   final LocalPatientEntry entry;
   final AppStrings s;
-  final VoidCallback onSync, onReview, onDelete;
+  final VoidCallback onSync, onReview, onCorrect, onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -589,10 +646,17 @@ class _SyncCard extends StatelessWidget {
         entry.syncError != ApiErrorCode.identityMismatch &&
         entry.syncError != ApiErrorCode.deviceRetired;
 
+    final PatientFullRecord? record = entry.toPatientRecord();
+    final bool correctable =
+        record != null && !entry.isSavedOnServer && canCorrectIdentity(record);
+
     String? errorMessage;
     if (hasErr) {
       if (codedMessage != null) {
-        errorMessage = codedMessage;
+        errorMessage =
+            correctable && entry.syncError == ApiErrorCode.duplicateIdentity
+            ? '$codedMessage ${s.duplicateIdentityWhatToDo}'
+            : codedMessage;
       } else if (isConflict) {
         final bool isDocumentDuplicate =
             entry.syncError == ApiErrorCode.duplicateIdentity;
@@ -756,6 +820,13 @@ class _SyncCard extends StatelessWidget {
                     isNonRetryable ? AppColors.primary : AppColors.secondary,
                     onReview,
                   ),
+                  if (correctable)
+                    _btn(
+                      Icons.edit_outlined,
+                      s.correctIdentity,
+                      AppColors.primary,
+                      onCorrect,
+                    ),
                   IconButton(
                     icon: const Icon(
                       Icons.delete_outline,

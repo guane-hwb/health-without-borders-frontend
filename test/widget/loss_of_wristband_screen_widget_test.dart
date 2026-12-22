@@ -1,5 +1,7 @@
 // test/widget/loss_of_wristband_screen_widget_test.dart
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -47,9 +49,31 @@ class _FakeLocalDatabase extends Fake implements LocalDatabase {
   @override
   Future<List<SyncNotice>> getSyncNotices({String? ownerUserId}) async =>
       <SyncNotice>[];
+
+  LocalPatientEntry? pending;
+
+  @override
+  Future<LocalPatientEntry?> pendingFor({
+    String? patientId,
+    String? deviceUid,
+  }) async => pending;
 }
 
 class _FakeSyncEngine extends Fake implements SyncEngine {
+  @override
+  final ValueNotifier<bool> isOnline = ValueNotifier<bool>(true);
+
+  /// What a sync does to the pending row.
+  VoidCallback? onSyncOne;
+  int syncOneCalls = 0;
+
+  @override
+  Future<SyncOneResult> syncOne(String patientId) async {
+    syncOneCalls++;
+    onSyncOne?.call();
+    return SyncOneResult.success;
+  }
+
   @override
   Stream<RecordSyncResult> get savedRecords =>
       const Stream<RecordSyncResult>.empty();
@@ -63,6 +87,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
   String apiMessage = 'Not found';
   String? apiCode;
   String? lastAccessReason;
+  int searches = 0;
 
   @override
   Future<PatientFullRecord> searchPatient({
@@ -74,6 +99,7 @@ class _FakePatientRepository extends Fake implements PatientRepository {
     String? guardianName,
   }) async {
     lastAccessReason = accessReason;
+    searches++;
     await Future<void>.delayed(const Duration(milliseconds: 10));
     if (shouldThrow) {
       if (throwApiException) {
@@ -147,6 +173,8 @@ Widget _wrap(
   _FakePatientRepository? patientRepo,
   NavigatorObserver? observer,
   String initialLocale = 'es',
+  _FakeLocalDatabase? db,
+  _FakeSyncEngine? engine,
 }) {
   final repo = patientRepo ?? _FakePatientRepository();
   final authRepo = _FakeAuthRepository();
@@ -157,8 +185,8 @@ Widget _wrap(
       authRepository: authRepo,
       userRepository: _FakeUserRepository(),
       patientRepository: repo,
-      localDatabase: _FakeLocalDatabase(),
-      syncEngine: _FakeSyncEngine(),
+      localDatabase: db ?? _FakeLocalDatabase(),
+      syncEngine: engine ?? _FakeSyncEngine(),
       statsRepository: StatsRepository(
         apiClient: ApiClient(baseUrl: 'http://localhost'),
         authRepository: authRepo,
@@ -555,7 +583,7 @@ void main() {
       await tester.pump();
 
       final s = AppStrings.forTesting('es');
-      expect(find.text(s.minThreeChars), findsOneWidget);
+      expect(find.textContaining(s.minThreeChars), findsOneWidget);
       _resetScreenSize(tester);
     });
 
@@ -743,6 +771,66 @@ void main() {
       expect(find.byType(PatientProfileScreen), findsOneWidget);
       _resetScreenSize(tester);
     });
+
+    for (final (String name, String owner, int? code, bool sent, bool readOnly)
+        in <(String, String, int?, bool, bool)>[
+          ('sin enviar: se envían y se busca otra vez', '1', null, true, false),
+          ('rechazados: abre la copia local', '1', 409, false, false),
+          ('de otra persona: solo consulta', '2', null, false, true),
+        ]) {
+      testWidgets('con cambios $name', (tester) async {
+        _setMobileScreenSize(tester);
+        final repo = _FakePatientRepository()..result = _fakePatientRecord();
+        final db = _FakeLocalDatabase()
+          ..pending = LocalPatientEntry(
+            patientId: 'p-found-1',
+            deviceUid: 'HWB:AA11BB22',
+            patientName: 'A. G.',
+            recordJson: jsonEncode(
+              _fakePatientRecord(guardianDeviceUid: 'LOCAL').toJson(),
+            ),
+            isSynced: false,
+            syncErrorCode: code,
+            createdAt: '2026-12-01T10:00:00Z',
+            ownerUserId: owner,
+          );
+        final engine = _FakeSyncEngine()..onSyncOne = () => db.pending = null;
+
+        await tester.pumpWidget(
+          _wrap(
+            const LossOfWristbandScreen(),
+            patientRepo: repo,
+            db: db,
+            engine: engine,
+          ),
+        );
+        await tester.pump();
+        await _fillAndSubmit(tester);
+        await tester.pumpAndSettle();
+
+        expect(engine.syncOneCalls, sent ? 1 : 0);
+        expect(repo.searches, sent ? 2 : 1);
+        final profile = tester.widget<PatientProfileScreen>(
+          find.byType(PatientProfileScreen),
+        );
+        expect(profile.readOnly, readOnly);
+        if (readOnly) expect(profile.allowReassign, isFalse);
+        expect(
+          profile.patient.guardianInfo.deviceUid,
+          code == 409 ? 'LOCAL' : isNull,
+        );
+        final AppStrings s = AppStrings.forTesting('es');
+        expect(
+          find.text(s.pendingCopyRejected),
+          code == 409 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text(s.pendingCopyOtherUser),
+          readOnly ? findsOneWidget : findsNothing,
+        );
+        _resetScreenSize(tester);
+      });
+    }
 
     testWidgets('buscar un menor pide motivo y lo envía como access_reason', (
       tester,

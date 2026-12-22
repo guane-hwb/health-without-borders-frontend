@@ -10,6 +10,8 @@ import '../../../domain/register_draft.dart';
 import '../widgets/validation_feedback.dart';
 import '../../../../legal/consent_signature.dart';
 import '../../../../legal/privacy_policy.dart';
+import '../../../domain/document_types.dart';
+import '../../profile/patient_profile_helpers.dart' show guardianDocTypeOptions;
 
 const _kEnabledBorder = OutlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
@@ -208,15 +210,19 @@ class _Step2State extends State<Step2Guardian> {
     }
   }
 
+  /// The number to keep: none without a document, whatever was typed before.
+  static String? _documentNumber(String type, TextEditingController number) {
+    final String text = number.text.trim();
+    return type == kNoDocumentType || text.isEmpty ? null : text;
+  }
+
   void _commitToDraft() {
     final d = widget.draft;
     d.guardianName = _name.text.trim().isEmpty ? null : _name.text.trim();
     d.guardianPhone = _phone.text.trim().isEmpty ? null : _phone.text.trim();
     d.guardianDeviceUid = _uid.text.trim().isEmpty ? null : _uid.text.trim();
     d.guardianDocType = _selectedDocType;
-    d.guardianDocNumber = _docNumber.text.trim().isEmpty
-        ? null
-        : _docNumber.text.trim();
+    d.guardianDocNumber = _documentNumber(_selectedDocType, _docNumber);
     d.guardianAuthAccepted = _authAccepted;
     d.guardianEmail = _email.text.trim().isEmpty ? null : _email.text.trim();
     d.guardianRelationship = d.guardianRelationship ?? '01';
@@ -237,9 +243,7 @@ class _Step2State extends State<Step2Guardian> {
           ? null
           : _uid2.text.trim();
       d.guardian2DocType = _selectedDocType2;
-      d.guardian2DocNumber = _docNumber2.text.trim().isEmpty
-          ? null
-          : _docNumber2.text.trim();
+      d.guardian2DocNumber = _documentNumber(_selectedDocType2, _docNumber2);
       d.guardian2Relationship = _guardian2Relationship;
       d.guardian2RelationshipOther =
           (_guardian2Relationship == '05' && _relOther2.text.trim().isNotEmpty)
@@ -405,7 +409,8 @@ class _Step2State extends State<Step2Guardian> {
     if (_selectedDocType.trim().isEmpty) {
       entries.add(SummaryEntry(s.documentTypeLabel));
     }
-    if (_docNumber.text.trim().isEmpty) {
+    final hasDocument = _selectedDocType != kNoDocumentType;
+    if (hasDocument && _docNumber.text.trim().isEmpty) {
       lack(_GuardianField.docNumber, s.documentNumberLabel);
     }
     if (_uid.text.trim().isEmpty) {
@@ -416,7 +421,8 @@ class _Step2State extends State<Step2Guardian> {
       lack(_GuardianField.signature, bioSigLabel);
     }
 
-    if (_docNumber.text.trim().isNotEmpty &&
+    if (hasDocument &&
+        _docNumber.text.trim().isNotEmpty &&
         validateDocumentNumber(_docNumber.text) != null) {
       reject(_GuardianField.docNumber, docFormatError);
     }
@@ -436,7 +442,8 @@ class _Step2State extends State<Step2Guardian> {
               : 'Specify relationship (Guardian 2)',
         );
       }
-      if (validateDocumentNumber(_docNumber2.text) != null) {
+      if (_selectedDocType2 != kNoDocumentType &&
+          validateDocumentNumber(_docNumber2.text) != null) {
         reject(
           _GuardianField.docNumber2,
           isEs
@@ -504,9 +511,7 @@ class _Step2State extends State<Step2Guardian> {
         : normalizePhone(_phone.text);
     d.guardianDeviceUid = _uid.text.trim().isEmpty ? null : _uid.text.trim();
     d.guardianDocType = _selectedDocType;
-    d.guardianDocNumber = _docNumber.text.trim().isEmpty
-        ? null
-        : _docNumber.text.trim();
+    d.guardianDocNumber = _documentNumber(_selectedDocType, _docNumber);
     d.guardianAuthAccepted = _authAccepted;
     d.guardianEmail = _email.text.trim().isEmpty ? null : _email.text.trim();
     d.guardianSignatureBase64 = sig1Base64;
@@ -528,9 +533,7 @@ class _Step2State extends State<Step2Guardian> {
           ? null
           : _uid2.text.trim();
       d.guardian2DocType = _selectedDocType2;
-      d.guardian2DocNumber = _docNumber2.text.trim().isEmpty
-          ? null
-          : _docNumber2.text.trim();
+      d.guardian2DocNumber = _documentNumber(_selectedDocType2, _docNumber2);
       d.guardian2Relationship = _guardian2Relationship;
       d.guardian2RelationshipOther =
           (_guardian2Relationship == '05' && _relOther2.text.trim().isNotEmpty)
@@ -580,7 +583,7 @@ class _Step2State extends State<Step2Guardian> {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
 
-    final docTypes = {'CC': s.docTypeCC, 'CE': s.docTypeCE};
+    final docTypes = guardianDocTypeOptions(s, _selectedDocType);
     final rels = {
       '01': s.relParents,
       '02': s.relSiblings,
@@ -779,22 +782,26 @@ class _Step2State extends State<Step2Guardian> {
                             required: true,
                             value: _selectedDocType,
                             options: docTypes,
-                            onChanged: (v) =>
-                                setState(() => _selectedDocType = v),
+                            onChanged: (v) => setState(() {
+                              _selectedDocType = v;
+                              _fieldErrors.remove(_GuardianField.docNumber);
+                            }),
                           ),
-                          const SizedBox(height: 12),
-                          LabeledTextField(
-                            label: s.documentNumberLabel,
-                            controller: _docNumber,
-                            hint: 'Ej. 1234567890',
-                            prefixIcon: Icons.badge_outlined,
-                            requiredField: true,
-                            keyboardType: TextInputType.number,
-                            errorText: _fieldErrors[_GuardianField.docNumber],
-                            focusNode: _focus[_GuardianField.docNumber],
-                            onChanged: (_) =>
-                                _clearFieldError(_GuardianField.docNumber),
-                          ),
+                          if (_selectedDocType != kNoDocumentType) ...[
+                            const SizedBox(height: 12),
+                            LabeledTextField(
+                              label: s.documentNumberLabel,
+                              controller: _docNumber,
+                              hint: 'Ej. 1234567890',
+                              prefixIcon: Icons.badge_outlined,
+                              requiredField: true,
+                              keyboardType: TextInputType.text,
+                              errorText: _fieldErrors[_GuardianField.docNumber],
+                              focusNode: _focus[_GuardianField.docNumber],
+                              onChanged: (_) =>
+                                  _clearFieldError(_GuardianField.docNumber),
+                            ),
+                          ],
                           const SizedBox(height: 16),
                           _CentredFormSectionHeader(
                             icon: Icons.nfc,
@@ -1797,7 +1804,7 @@ class _Guardian2Section extends StatelessWidget {
     final s = AppStrings.of(context);
     final isEs = s.isEs;
     final deleteTooltip = isEs ? 'Eliminar cuidador 2' : 'Remove guardian 2';
-    final docTypes = {'CC': s.docTypeCC, 'CE': s.docTypeCE};
+    final docTypes = guardianDocTypeOptions(s, selectedDocType);
 
     final rels = {
       '01': s.relParents,
@@ -1918,18 +1925,19 @@ class _Guardian2Section extends StatelessWidget {
                   options: docTypes,
                   onChanged: onDocTypeChanged,
                 ),
-                const SizedBox(height: 12),
-                LabeledTextField(
-                  label: s.documentNumberLabel,
-                  controller: docNumberCtrl,
-                  hint: 'Ej. 1234567890',
-                  prefixIcon: Icons.badge_outlined,
-                  requiredField: true,
-                  keyboardType: TextInputType.number,
-                  errorText: fieldErrors[_GuardianField.docNumber2],
-                  focusNode: focusNodes[_GuardianField.docNumber2],
-                  onChanged: (_) => onFieldEdited(_GuardianField.docNumber2),
-                ),
+                if (selectedDocType != kNoDocumentType) ...[
+                  const SizedBox(height: 12),
+                  LabeledTextField(
+                    label: s.documentNumberLabel,
+                    controller: docNumberCtrl,
+                    hint: 'Ej. 1234567890',
+                    prefixIcon: Icons.badge_outlined,
+                    keyboardType: TextInputType.text,
+                    errorText: fieldErrors[_GuardianField.docNumber2],
+                    focusNode: focusNodes[_GuardianField.docNumber2],
+                    onChanged: (_) => onFieldEdited(_GuardianField.docNumber2),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 _CentredFormSectionHeader(
                   icon: Icons.nfc,

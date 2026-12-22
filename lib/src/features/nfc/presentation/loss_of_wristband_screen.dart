@@ -7,6 +7,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error_codes.dart';
 import '../../../design/tokens/app_colors.dart';
 import '../../../shared/widgets/locale_switcher.dart';
+import '../domain/patient_record.dart';
+import 'pending_copy.dart';
 import 'profile/patient_profile_screen.dart';
 
 class LossOfWristbandScreen extends StatefulWidget {
@@ -162,20 +164,31 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
       final currentUser = scope.authRepository.currentUser;
       final canReassign = currentUser?.role.canSyncPatient ?? false;
 
-      final patient = await scope.patientRepository.searchPatient(
-        documentNumber: _docCtrl.text.trim(),
-        birthDate: _formatDate(_dob!),
-        firstName: _fnCtrl.text.trim(),
-        lastName: _lnCtrl.text.trim(),
-        guardianName: _gnCtrl.text.trim().isEmpty ? null : _gnCtrl.text.trim(),
-        accessReason: accessReason,
-      );
+      Future<PatientFullRecord> search() =>
+          scope.patientRepository.searchPatient(
+            documentNumber: _docCtrl.text.trim(),
+            birthDate: _formatDate(_dob!),
+            firstName: _fnCtrl.text.trim(),
+            lastName: _lnCtrl.text.trim(),
+            guardianName: _gnCtrl.text.trim().isEmpty
+                ? null
+                : _gnCtrl.text.trim(),
+            accessReason: accessReason,
+          );
+      PatientFullRecord found = await search();
+      // Unlike a scan, a search only knows which patient it is once it answers.
+      if (await sendPendingFirst(scope, patientId: found.patientId)) {
+        found = await search();
+      }
+      final ProfileCopy copy = await chooseProfileCopy(scope, found);
       if (!mounted) return;
+      showPendingNotice(context, copy.notice);
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PatientProfileScreen(
-            patient: patient,
-            allowReassign: canReassign,
+            patient: copy.record,
+            readOnly: copy.readOnly,
+            allowReassign: canReassign && !copy.readOnly,
           ),
         ),
       );
@@ -267,8 +280,8 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
                           hint: 'Ej. 1098765432',
                           controller: _docCtrl,
                           requiredField: true,
-                          helper: s.minThreeChars,
-                          keyboardType: TextInputType.number,
+                          helper: '${s.minThreeChars}. ${s.searchProvisionalCodeHelper}',
+                          keyboardType: TextInputType.text,
                         ),
                         const SizedBox(height: 14),
 

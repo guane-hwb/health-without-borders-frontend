@@ -19,6 +19,8 @@ import 'package:health_without_borders_frontend/src/features/auth/data/auth_repo
 import 'package:health_without_borders_frontend/src/features/auth/data/user_repository.dart';
 import 'package:health_without_borders_frontend/src/features/auth/domain/user_session.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/data/patient_repository.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/domain/document_types.dart';
+import 'package:health_without_borders_frontend/src/features/nfc/domain/patient_record.dart';
 import 'package:health_without_borders_frontend/src/features/nfc/presentation/profile/patient_profile_screen.dart';
 import 'package:health_without_borders_frontend/src/features/sync/presentation/sync_queue_screen.dart';
 
@@ -685,6 +687,177 @@ void main() {
         expect(find.textContaining(code), findsNothing);
       });
     }
+
+    group(
+      'corregir los datos de un registro que no ha llegado al servidor',
+      () {
+        final AppStrings s = AppStrings.forTesting('es');
+        late List<PatientFullRecord> saved;
+
+        setUpAll(() => registerFallbackValue(_fallbackRecord()));
+
+        Future<void> open(
+          WidgetTester tester,
+          LocalPatientEntry entry, {
+          LocalPatientEntry? Function()? later,
+        }) async {
+          tester.view.physicalSize = const Size(900, 1800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          saved = <PatientFullRecord>[];
+          when(
+            () => db.getUnsyncedRecords(ownerUserId: any(named: 'ownerUserId')),
+          ).thenAnswer((_) async => <LocalPatientEntry>[entry]);
+          when(
+            () => db.pendingFor(patientId: any(named: 'patientId')),
+          ).thenAnswer((_) async => later == null ? entry : later());
+          when(
+            () => db.savePatient(any(), ownerUserId: any(named: 'ownerUserId')),
+          ).thenAnswer(
+            (Invocation i) async =>
+                saved.add(i.positionalArguments.first as PatientFullRecord),
+          );
+          when(
+            () => db.markChipsDirty(
+              any(),
+              patient: any(named: 'patient'),
+              guardian: any(named: 'guardian'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => syncEngine.syncOne(any()),
+          ).thenAnswer((_) async => SyncOneResult.success);
+          await tester.pumpWidget(
+            buildTestApp(
+              child: const SyncQueueScreen(),
+              db: db,
+              syncEngine: syncEngine,
+              reachability: reachability,
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> correctNumber(WidgetTester tester, String number) async {
+          await tester.tap(find.text(s.correctIdentity));
+          await tester.pumpAndSettle();
+          await tester.enterText(
+            find.widgetWithText(TextField, '12345'),
+            number,
+          );
+          await tester.tap(find.text(s.correctIdentitySave));
+          await tester.pumpAndSettle();
+        }
+
+        final LocalPatientEntry duplicate = makeEntry(
+          recordJson: jsonEncode(_fallbackRecord().toJson()),
+          syncError: 'duplicate_identity',
+          syncErrorCode: 409,
+        );
+
+        testWidgets('un duplicado permite corregir el documento y se envía', (
+          tester,
+        ) async {
+          await open(tester, duplicate);
+          expect(
+            find.textContaining(s.duplicateIdentityWhatToDo),
+            findsOneWidget,
+          );
+
+          await correctNumber(tester, '12346');
+          final PatientFullRecord sent = saved.single;
+          expect(sent.patientInfo.identification.documentNumber, '12346');
+          expect(sent.patientInfo.firstName, 'Juan');
+          verify(
+            () => db.markChipsDirty('p-001', patient: true, guardian: false),
+          ).called(1);
+          verify(() => syncEngine.syncOne('p-001')).called(1);
+        });
+
+        testWidgets('no guarda un número vacío ni con símbolos', (
+          tester,
+        ) async {
+          await open(tester, duplicate);
+          await correctNumber(tester, '');
+          expect(find.text(s.formFieldRequired), findsOneWidget);
+          await tester.enterText(find.byType(TextField).first, '12 34#5');
+          await tester.pumpAndSettle();
+          expect(find.text(s.documentNumberInvalid), findsOneWidget);
+          expect(saved, isEmpty);
+        });
+
+        testWidgets('sin documento, asigna un código provisional', (
+          tester,
+        ) async {
+          await open(tester, duplicate);
+          await tester.tap(find.text(s.correctIdentity));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(DropdownButtonFormField<String>));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(s.docTypeAS).last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(s.correctIdentitySave));
+          await tester.pumpAndSettle();
+          final PatientIdentification id =
+              saved.single.patientInfo.identification;
+          expect(id.documentType, 'AS');
+          expect(isProvisionalDocumentNumber(id.documentNumber), isTrue);
+        });
+
+        testWidgets('una fecha que lo hace menor de edad, sin cuidador, no se '
+            'guarda', (tester) async {
+          await open(
+            tester,
+            makeEntry(
+              recordJson: jsonEncode(
+                _fallbackRecord(
+                  dob: '${DateTime.now().year - 5}-01-01',
+                ).toJson(),
+              ),
+            ),
+          );
+          await correctNumber(tester, '12346');
+          expect(
+            find.text(s.correctIdentityMinorWithoutGuardian),
+            findsOneWidget,
+          );
+          expect(saved, isEmpty);
+        });
+
+        testWidgets('si se envió mientras tanto, no lo vuelve a crear', (
+          tester,
+        ) async {
+          await open(tester, duplicate, later: () => null);
+          await correctNumber(tester, '12346');
+          expect(saved, isEmpty);
+          expect(find.text(s.correctIdentityAlreadySent), findsOneWidget);
+        });
+
+        testWidgets('si no se puede guardar, lo dice y no envía', (
+          tester,
+        ) async {
+          await open(tester, duplicate);
+          when(
+            () => db.savePatient(any(), ownerUserId: any(named: 'ownerUserId')),
+          ).thenThrow(StateError('disco'));
+          await correctNumber(tester, '12346');
+          expect(find.text(s.correctIdentityFailed), findsOneWidget);
+          verifyNever(() => syncEngine.syncOne(any()));
+        });
+
+        testWidgets('no se ofrece si el servidor ya tiene al paciente', (
+          tester,
+        ) async {
+          await open(
+            tester,
+            makeEntry(
+              recordJson: jsonEncode(_fallbackRecord(version: 3).toJson()),
+            ),
+          );
+          expect(find.text(s.correctIdentity), findsNothing);
+        });
+      },
+    );
 
     testWidgets('un conflicto 409 oculta el botón Sync ahora', (tester) async {
       when(
@@ -2174,3 +2347,22 @@ void main() {
     },
   );
 }
+
+PatientFullRecord _fallbackRecord({int? version, String dob = '2000-01-01'}) =>
+    PatientFullRecord(
+      patientId: 'p-001',
+      deviceUid: 'device-001',
+      recordVersion: version,
+      patientInfo: PatientInfo(
+        identification: PatientIdentification(
+          documentType: 'CC',
+          documentNumber: '12345',
+        ),
+        firstName: 'Juan',
+        firstLastName: 'Diaz',
+        dob: dob,
+        biologicalSex: 'M',
+        address: Address(city: 'Bogotá', state: 'Bogotá'),
+      ),
+      guardianInfo: GuardianInfo(name: '', relationship: '', phone: ''),
+    );

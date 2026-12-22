@@ -6,6 +6,7 @@ import '../../../../../core/i18n/app_strings.dart';
 import '../../../domain/muac.dart';
 import '../../../domain/register_draft.dart';
 import '../../profile/widgets/muac_risk_badge.dart' show muacRiskStyle;
+import '../../../domain/document_types.dart';
 
 class Step5Review extends StatefulWidget {
   const Step5Review({
@@ -112,7 +113,8 @@ class _Step5State extends State<Step5Review> {
           'F': s.sexFemale,
           'I': s.sexIndeterminate,
         }[d.biologicalSex] ??
-        d.biologicalSex ?? '—';
+        d.biologicalSex ??
+        '—';
 
     final zoneLabel = d.zone == '02' ? s.zoneRural : s.zoneUrban;
 
@@ -206,6 +208,8 @@ class _Step5State extends State<Step5Review> {
                     s.identification,
                     '${d.documentType} ${d.documentNumber}',
                   ),
+                  if (isProvisionalDocumentNumber(d.documentNumber))
+                    _kv(s.provisionalCodeLabel, s.provisionalCodeHint),
                   _kv(
                     isEs ? 'F. nacimiento' : 'D.O.B.',
                     _formatDob(d.dob, isEs),

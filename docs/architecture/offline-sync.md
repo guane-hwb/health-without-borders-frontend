@@ -145,6 +145,33 @@ until that user signs in again; the queue shows how many there are via
 `_foreignPendingCount` to alert the active worker.
 Signing in as someone else does not overwrite or discard them.
 
+### Opening a patient who has pending changes
+
+A pending row is the only place where its changes exist: the guardian device
+holds three visits, three vaccines and no signature, and the server has none of
+it. So scanning or searching a patient looks for one (`pending_copy.dart`),
+after the access checks:
+
+| Pending row | Online | Offline |
+|---|---|---|
+| This user's, not sent | It is sent first, then the server's copy is read. If sending fails, the profile opens with the local copy and says so | The profile opens with the local copy |
+| This user's, refused by the server | It is not sent again. The profile opens with the local copy and says so | Same |
+| Another user's | The profile opens read-only and says why | Same |
+
+`savePatient` is the second line: in the same transaction, it keeps the visits,
+vaccines and signed consent that only the pending row holds
+(`withPendingData`), and refuses to save over another user's row. Allergies and
+background are not joined, because the user can remove them.
+
+### Correcting a record the server does not have
+
+The server never changes a patient's identity in a sync. Until it has the
+patient (the record carries no `recordVersion`), the sync queue offers
+**Correct data**: document, names, birth date and sex. It saves the record
+again, which clears the error, marks both chips for rewriting and sends it. It
+is the way out of a `duplicate_identity` caused by a misspelled number. After
+the first sync there is no way to correct it from the app.
+
 #### Operational Policy & Resolution Path (Pilot Protocol)
 In clinical field missions with staff turnover, pending records left behind by a previous professional are handled as follows:
 1. **Field Handover Protocol:** Before rotating tablets or swapping brigade shifts, staff must perform a manual sync (`Sync all`) while connectivity is available.
