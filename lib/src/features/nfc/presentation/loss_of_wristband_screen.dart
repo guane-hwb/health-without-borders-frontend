@@ -280,8 +280,8 @@ class _LossOfWristbandScreenState extends State<LossOfWristbandScreen> {
                           hint: 'Ej. 1098765432',
                           controller: _docCtrl,
                           requiredField: true,
-                          helper: s.minThreeChars,
-                          keyboardType: TextInputType.number,
+                          helper: '${s.minThreeChars}. ${s.searchProvisionalCodeHelper}',
+                          keyboardType: TextInputType.text,
                         ),
                         const SizedBox(height: 14),
 

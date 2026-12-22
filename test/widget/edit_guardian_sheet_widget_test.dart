@@ -510,28 +510,27 @@ void main() {
       },
     );
 
-    testWidgets(
-      'Document number field sets active virtual layouts into TextInputType.number',
-      (tester) async {
-        await tester.pumpWidget(
-          _buildSubject(
-            guardian: _sampleGuardian(
-              docNumber: '1234567890',
-              consent: fakeConsent,
-            ),
-            guardianIndex: 1,
-            onConfirm: (_) {},
+    testWidgets('Document number field accepts letters: a passport has them', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildSubject(
+          guardian: _sampleGuardian(
+            docNumber: '1234567890',
+            consent: fakeConsent,
           ),
-        );
+          guardianIndex: 1,
+          onConfirm: (_) {},
+        ),
+      );
 
-        final docField = tester.widget<TextField>(
-          find.byWidgetPredicate(
-            (w) => w is TextField && w.controller?.text == '1234567890',
-          ),
-        );
-        expect(docField.keyboardType, TextInputType.number);
-      },
-    );
+      final docField = tester.widget<TextField>(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == '1234567890',
+        ),
+      );
+      expect(docField.keyboardType, TextInputType.text);
+    });
 
     testWidgets(
       'Full name entry fields default configuration into TextInputType.text layouts safely',

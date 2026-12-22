@@ -526,6 +526,10 @@ class AppStrings {
   String get docTypePT => _get('docTypePT');
   String get docTypeMS => _get('docTypeMS');
   String get docTypeAS => _get('docTypeAS');
+  String get docTypeSI => _get('docTypeSI');
+  String get provisionalCodeLabel => _get('provisionalCodeLabel');
+  String get provisionalCodeHint => _get('provisionalCodeHint');
+  String get searchProvisionalCodeHelper => _get('searchProvisionalCodeHelper');
   String get medStatusActive => _get('medStatusActive');
   String get medStatusCompleted => _get('medStatusCompleted');
   String get medStatusStopped => _get('medStatusStopped');
@@ -1264,6 +1268,13 @@ class AppStrings {
     'docTypePT': 'PPT',
     'docTypeMS': 'Menor s/ID',
     'docTypeAS': 'Adulto s/ID',
+    'docTypeSI': 'Sin documento',
+    'provisionalCodeLabel': 'Código provisional',
+    'provisionalCodeHint':
+        'Anótelo en el carné: sirve para encontrar al paciente si pierde su '
+        'dispositivo.',
+    'searchProvisionalCodeHelper':
+        'Si no tiene documento, escriba su código provisional (SIN-…).',
     'editGuardianTitle': 'Editar cuidador',
     'guardianFullName': 'Nombre completo',
     'guardianFullNameHint': 'ej: Carmen Vargas Pinto',
@@ -2007,6 +2018,13 @@ class AppStrings {
     'docTypePT': 'PPT',
     'docTypeMS': 'Minor w/o ID',
     'docTypeAS': 'Adult w/o ID',
+    'docTypeSI': 'No document',
+    'provisionalCodeLabel': 'Provisional code',
+    'provisionalCodeHint':
+        'Write it on the patient\'s card: it finds the patient if their device '
+        'is lost.',
+    'searchProvisionalCodeHelper':
+        'Without a document, type the provisional code (SIN-…).',
     'editGuardianTitle': 'Edit guardian',
     'guardianFullName': 'Full name',
     'guardianFullNameHint': 'e.g. Carmen Vargas Pinto',
